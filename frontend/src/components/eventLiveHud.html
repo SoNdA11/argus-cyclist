@@ -8,12 +8,12 @@ the three challenges: blocks tagged data-show only appear for the listed modes, 
 metric strip and the tower rows are filled by EventBroadcastHud.js.
 -->
 
-<div id="eventLiveHud" class="ev-live hidden" data-mode="sprint200" aria-label="Desafio ao vivo">
+<div id="eventLiveHud" class="ev-live hidden" data-mode="sprint150" aria-label="Desafio ao vivo">
     <div class="ev-live-shade" aria-hidden="true"></div>
 
     <div class="ev-live-tl">
         <div class="ev-tagline">
-            <span class="ev-tag ev-tag--accent" data-role="mode">SPRINT 200 M</span>
+            <span class="ev-tag ev-tag--accent" data-role="mode">SPRINT 150 M</span>
             <span class="ev-tag ev-tag--dark"><span class="ev-live-dot" aria-hidden="true"></span>AO VIVO</span>
         </div>
         <button class="ev-live-back" id="btnEventAbort" type="button"
@@ -21,9 +21,9 @@ metric strip and the tower rows are filled by EventBroadcastHud.js.
     </div>
 
     <!-- Sprint: straight progress bar, rider and record ghost -->
-    <div class="ev-live-top ev-live-track" data-show="sprint200">
+    <div class="ev-live-top ev-live-track" data-show="sprint150">
         <div class="ev-live-track-head">
-            <span>LARGADA</span><strong data-role="distLabel">0 / 200 m</strong><span>CHEGADA</span>
+            <span>LARGADA</span><strong data-role="distLabel">0 / 150 m</strong><span>CHEGADA</span>
         </div>
         <div class="ev-live-track-bar">
             <div class="ev-live-track-rail"></div>
@@ -40,10 +40,10 @@ metric strip and the tower rows are filled by EventBroadcastHud.js.
     </div>
 
     <!-- Climb: elevation profile and live grade -->
-    <div class="ev-live-top ev-live-profile" data-show="climb400">
+    <div class="ev-live-top ev-live-profile" data-show="climb150">
         <div class="ev-live-profile-main">
             <div class="ev-live-track-head">
-                <span data-role="climbLabel">PERFIL</span><strong data-role="climbDist">0 / 400 m</strong>
+                <span data-role="climbLabel">PERFIL</span><strong data-role="climbDist">0 / 150 m</strong>
             </div>
             <svg width="440" height="64" viewBox="0 0 440 64" role="img"
                 aria-label="Perfil da subida com a sua posição e a do ghost">
@@ -112,7 +112,7 @@ metric strip and the tower rows are filled by EventBroadcastHud.js.
     </div>
 
     <!-- Races: gap to the record ghost -->
-    <div class="ev-live-gap" data-show="sprint200 climb400">
+    <div class="ev-live-gap" data-show="sprint150 climb150">
         <div class="ev-live-box-head"><span>VS RECORDE</span><span class="is-ghost" data-role="gapRecord"></span></div>
         <div class="ev-live-gap-body" data-role="gapBox" data-tone="even">
             <strong data-role="gap">0.00</strong>

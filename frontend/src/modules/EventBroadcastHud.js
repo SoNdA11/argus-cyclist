@@ -18,8 +18,8 @@ export const EVENT_ZONES = [
 
 /** Metric strip per mode: [key, label, unit, highlighted]. */
 const METRICS = {
-    sprint200: [['power', 'POTÊNCIA', 'W'], ['cadence', 'CADÊNCIA', 'rpm'], ['speed', 'VELOCIDADE', 'km/h'], ['wkg', 'W/KG', '']],
-    climb400: [['wkg', 'W/KG', '', true], ['power', 'POTÊNCIA', 'W'], ['cadence', 'CADÊNCIA', 'rpm'], ['speed', 'VELOCIDADE', 'km/h']],
+    sprint150: [['power', 'POTÊNCIA', 'W'], ['cadence', 'CADÊNCIA', 'rpm'], ['speed', 'VELOCIDADE', 'km/h'], ['wkg', 'W/KG', '']],
+    climb150: [['wkg', 'W/KG', '', true], ['power', 'POTÊNCIA', 'W'], ['cadence', 'CADÊNCIA', 'rpm'], ['speed', 'VELOCIDADE', 'km/h']],
     timeTrial: [['power', 'POTÊNCIA', 'W'], ['pct', '% DO FTP', '%'], ['cadence', 'CADÊNCIA', 'rpm']]
 };
 
@@ -95,8 +95,8 @@ export class EventBroadcastHud {
         this.el('profileGhost')?.classList.toggle('hidden', !rec);
         this.setGap(null);
 
-        if (mode === 'sprint200') this.setTrack(0, 0);
-        if (mode === 'climb400') this.buildProfile(opts.profile);
+        if (mode === 'sprint150') this.setTrack(0, 0);
+        if (mode === 'climb150') this.buildProfile(opts.profile);
         if (isPoints) {
             const ftp = Math.round(opts.ftp || 200);
             this.text('ftpLabel', opts.weight
@@ -123,7 +123,7 @@ export class EventBroadcastHud {
     renderMetrics(mode) {
         const box = this.el('metrics');
         if (!box) return;
-        const list = METRICS[mode] || METRICS.sprint200;
+        const list = METRICS[mode] || METRICS.sprint150;
         box.style.setProperty('--ev-metric-cols', list.length);
         box.innerHTML = list.map(([key, label, unit, hl]) => `
             <div class="ev-live-metric${hl ? ' is-key' : ''}">

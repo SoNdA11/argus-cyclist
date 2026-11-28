@@ -1745,28 +1745,28 @@ async function runRaceAutoCheck() {
         await wait(1500);
     };
 
-    await race('sprint200', { gateShot: 'gate_start', finishShot: 'finish_sprint200' });
-    await race('climb400', { probeAt: 20000 });
+    await race('sprint150', { gateShot: 'gate_start', finishShot: 'finish_sprint150' });
+    await race('climb150', { probeAt: 20000 });
     log(`[race] after races: 3d rendering=${window.scene3d?.isRendering} (main view ${mainView}, hub open)`);
 
     log(`[race] slower sprint: sim power ${await App.ChangePowerSimulation(-150)}`);
-    await race('sprint200', { probeAt: 8000 });
+    await race('sprint150', { probeAt: 8000 });
 
     // Start far behind the record, then accelerate past it: one lead change, new record.
     log(`[race] overtake sprint: sim power ${await App.ChangePowerSimulation(250 - (await App.ChangePowerSimulation(0)))}`);
-    await race('sprint200', { powerSteps: [[6000, 650]], probeAt: 14000, finishShot: 'finish_overtake' });
+    await race('sprint150', { powerSteps: [[4000, 650]], probeAt: 7000, finishShot: 'finish_overtake' });
     log(`[race] override reset to ${await App.ChangePowerSimulation(300 - (await App.ChangePowerSimulation(0)))}`);
 
-    const ranking = await App.GetEventRanking('sprint200', true);
+    const ranking = await App.GetEventRanking('sprint150', true);
     const mine = ranking.filter((r) => r.rider_name === RAW);
-    log(`[race] sprint200 ranking (incl. simulated): ${mine.length} entry for ${RAW}: ` +
+    log(`[race] sprint150 ranking (incl. simulated): ${mine.length} entry for ${RAW}: ` +
         mine.map((r) => `${r.score.toFixed(2)} s sim=${r.is_simulated} w=${r.weight} ghost=${JSON.parse(r.ghost || '[]').length}`).join(', '));
-    const official = await App.GetEventRanking('sprint200', false);
-    log(`[race] sprint200 official ranking has ${RAW}: ${official.some((r) => r.rider_name === RAW)}`);
+    const official = await App.GetEventRanking('sprint150', false);
+    log(`[race] sprint150 official ranking has ${RAW}: ${official.some((r) => r.rider_name === RAW)}`);
 
     // No power at all: the rider never moves and the race ends as not finished.
     log(`[race] zero power: sim power ${await App.ChangePowerSimulation(-150 - (await App.ChangePowerSimulation(0)))}`);
-    await race('sprint200');
+    await race('sprint150');
 
     // The Zone Challenge (points) still runs its own one-minute flow.
     log(`[race] zone challenge: sim power ${await App.ChangePowerSimulation(250 - (await App.ChangePowerSimulation(0)))}`);

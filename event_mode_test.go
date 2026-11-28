@@ -39,7 +39,7 @@ func TestSetEventCourseLoadsRaceWithRunout(t *testing.T) {
 			t.Errorf("%s should be ranked by time", mode)
 		}
 	}
-	for _, retired := range []string{"kom", "tt1k"} {
+	for _, retired := range []string{"kom", "tt1k", "sprint200", "climb400"} {
 		if _, err := app.SetEventCourse(retired); err == nil {
 			t.Errorf("%s: legacy/unknown modes must be rejected", retired)
 		}
@@ -98,25 +98,25 @@ func TestSaveRaceResultAndRanking(t *testing.T) {
 	t.Chdir(t.TempDir())
 	app := NewApp()
 	ghost, _ := json.Marshal([]float64{0, 1.2, 2.1})
-	if err := app.SaveRaceResult("Ana [F]", "sprint200", 21.5, string(ghost)); err != nil {
+	if err := app.SaveRaceResult("Ana [F]", "sprint150", 21.5, string(ghost)); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.SaveRaceResult("Ana [F]", "sprint200", 19.75, "not json"); err != nil {
+	if err := app.SaveRaceResult("Ana [F]", "sprint150", 19.75, "not json"); err != nil {
 		t.Fatal(err) // a bad ghost is dropped, the time still counts
 	}
 	app.isVirtualTrainer = true
-	if err := app.SaveRaceResult("Sim [M]", "sprint200", 15, ""); err != nil {
+	if err := app.SaveRaceResult("Sim [M]", "sprint150", 15, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.SaveRaceResult("X", "timeTrial", 10, ""); err == nil {
 		t.Error("points modes must not go through SaveRaceResult")
 	}
 
-	ranked := app.GetEventRanking("sprint200", false)
+	ranked := app.GetEventRanking("sprint150", false)
 	if len(ranked) != 1 || ranked[0].Score != 19.75 || ranked[0].Ghost != "" || ranked[0].IsSimulated {
 		t.Fatalf("ranking %+v, want only Ana's best (19.75 s, ghost dropped)", ranked)
 	}
-	if all := app.GetEventRanking("sprint200", true); len(all) != 2 || all[0].RiderName != "Sim [M]" || !all[0].IsSimulated {
+	if all := app.GetEventRanking("sprint150", true); len(all) != 2 || all[0].RiderName != "Sim [M]" || !all[0].IsSimulated {
 		t.Fatalf("ranking with simulated %+v, want the simulated attempt first", all)
 	}
 	if ranked[0].Weight != app.physicsEngine.UserWeight {

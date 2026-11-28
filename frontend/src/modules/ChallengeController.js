@@ -76,13 +76,13 @@ function escapeHtml(value) {
 // Event hub (pt-BR, fair visitors): label of the LARGAR button and the tip per challenge.
 // `live` is the tag of the live graphics and the result screen, `countdown` the line under 3-2-1.
 const HUB_MODE_TEXT = {
-    sprint200: {
-        name: 'SPRINT 200 M', live: 'SPRINT 200 M',
+    sprint150: {
+        name: 'SPRINT 150 M', live: 'SPRINT 150 M',
         tip: 'O ghost do recorde larga ao seu lado. Bata o tempo dele até a chegada.',
         countdown: 'PREPARE-SE · O GHOST LARGA JUNTO'
     },
-    climb400: {
-        name: 'SUBIDA 400 M', live: 'SUBIDA 400 M',
+    climb150: {
+        name: 'SUBIDA 150 M', live: 'SUBIDA 150 M',
         tip: 'A resistência do rolo segue a ladeira e o seu peso conta. O ghost do recorde sobe junto.',
         countdown: 'A LADEIRA COMEÇA EM 3% · SEU PESO CONTA'
     },
@@ -126,22 +126,22 @@ export class ChallengeController {
 
         // Active modes. Distance races rank by the lowest time (ascending).
         this.modeMeta = {
-            sprint200: {
-                title: 'Sprint 200 m',
-                fullTitle: 'Sprint · 200 m',
+            sprint150: {
+                title: 'Sprint 150 m',
+                fullTitle: 'Sprint · 150 m',
                 metric: 'Time',
                 kind: 'race',
-                distance: 200,
+                distance: 150,
                 maxDuration: 90,
                 ascending: true
             },
-            climb400: {
-                title: 'Climb 400 m',
-                fullTitle: 'Climb · 400 m',
+            climb150: {
+                title: 'Climb 150 m',
+                fullTitle: 'Climb · 150 m',
                 metric: 'Time',
                 kind: 'race',
-                distance: 400,
-                maxDuration: 240,
+                distance: 150,
+                maxDuration: 150,
                 ascending: true
             },
             timeTrial: {
@@ -158,11 +158,13 @@ export class ChallengeController {
         this.legacyMeta = {
             sprint: { title: 'Sprint (legacy)', fullTitle: 'Sprint · Max Power (legacy)', unit: 'W' },
             kom: { title: 'KOM (legacy)', fullTitle: 'King of the Mountain (legacy)', unit: 'm' },
-            tt1k: { title: 'Time Trial 1 km (legacy)', fullTitle: 'Time Trial · 1 km (legacy)', time: true }
+            tt1k: { title: 'Time Trial 1 km (legacy)', fullTitle: 'Time Trial · 1 km (legacy)', time: true },
+            sprint200: { title: 'Sprint 200 m (legacy)', fullTitle: 'Sprint · 200 m (legacy)', time: true },
+            climb400: { title: 'Climb 400 m (legacy)', fullTitle: 'Climb · 400 m (legacy)', time: true }
         };
 
         this.leaderboards = Object.fromEntries(Object.keys(this.modeMeta).map((k) => [k, []]));
-        this.selectedMode = 'sprint200'; // highlighted row of the hub's start list
+        this.selectedMode = 'sprint150'; // highlighted row of the hub's start list
         this.inEventMode = false;        // between entering the hub and leaving it with ✕
         this.includeSimulated = false;
         this.fairMode = false;
@@ -1082,7 +1084,7 @@ export class ChallengeController {
             this.hud.setClock(formatClock(elapsed));
             const d = this.displayDistance(c, now);
             const ghostD = c.ghost ? c.ghost.distanceAt(elapsed) : null;
-            if (c.type === 'climb400') this.hud.setClimb(d, ghostD, this.lastTelemetry.grade);
+            if (c.type === 'climb150') this.hud.setClimb(d, ghostD, this.lastTelemetry.grade);
             else this.hud.setTrack(d, ghostD);
             this.hud.setGap(c.ghost ? c.gap : null);
             this.syncRaceMetrics(c);
@@ -1171,7 +1173,7 @@ export class ChallengeController {
         // Finish banner over the 3D while the rider rolls through the line.
         const vsRecord = c.record ? seconds - c.record.score : null;
         this.hud?.setClock(formatClock(seconds));
-        if (c.type === 'climb400') this.hud?.setClimb(c.distance, null, this.lastTelemetry.grade);
+        if (c.type === 'climb150') this.hud?.setClimb(c.distance, null, this.lastTelemetry.grade);
         else this.hud?.setTrack(c.distance, null);
         this.updateInlineLeaderboard();
         this.hud?.showFinish({

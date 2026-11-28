@@ -41,15 +41,15 @@ The whole software follows one visual standard, taken from the sports-broadcast 
 * **Follows your ride:** speed and pedalling come from the trainer; the rider sprints when power goes well above FTP.
 * **Cameras:** chase, drone and cinematic views (press **C** to cycle).
 * **Graphics quality:** low, medium and high presets (1×, 1.5× and 2× render resolution) to fit the computer.
-* **Race furniture:** in event races the road follows the course elevation profile, start and finish gates are placed on the course, distance-to-go boards appear every 100 m and the record ghost rides next to you.
+* **Race furniture:** in event races the road follows the course elevation profile, start and finish gates are placed on the course, distance-to-go boards appear every 50 m and the record ghost rides next to you.
 
 ## Event Mode (fairs and open days)
 
 A self-contained mode for running short challenges with the public, with its own start list, ranking and operator controls.
 
 * **Start list:** pick the event, type the athlete's name, category and weight, and press **LARGAR**. The right side shows the animated Argus logo while visitors wait.
-* **Sprint 200 m:** flat, all-out, fastest time wins. The record ghost starts next to you.
-* **Climb 400 m:** 3% to 6% grade; the trainer resistance follows the slope and the rider's weight counts.
+* **Sprint 150 m:** flat, all-out, fastest time wins (about 30 s for an untrained visitor). The record ghost starts next to you.
+* **Climb 150 m:** 3% to 6% grade, about one minute for an untrained visitor; the trainer resistance follows the slope and the rider's weight counts.
 * **Zone Challenge 60 s:** one minute to score points; higher power zones score more per second, and holding Z5+ unlocks the top multiplier. To be fair to every visitor, the zones are scaled to the weight measured on the scale (reference FTP = 2.5 W/kg × weight) instead of a fixed FTP.
 * **Broadcast HUD:** countdown, live classification tower, gap to the record, and a finish screen with podium; the result screen hands over to the next athlete after 20 seconds.
 * **Rankings by category:** overall, female and male rankings per event, with an operator reset per event.
