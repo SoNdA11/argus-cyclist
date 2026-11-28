@@ -1879,9 +1879,11 @@ body.ar-route-editing #map-container .maplibregl-ctrl-top-right { right: 24px !i
    In-app alert / confirm / prompt (modules/ArgusDialog.js)
    ====================================================================== */
 
-/* Above every page and dialog; also shown over the home and the event mode, which hide
+/* Above every page and dialog, since it answers whatever opened it: the pause and cooldown
+   modals force an inline z-index of 100000, the activity detail uses 110000 and the
+   knowledge-base modal 120000. Also shown over the home and the event mode, which hide
    the other overlays. */
-#arDialog.modal-overlay { z-index: 10050; }
+#arDialog.modal-overlay { z-index: 130000; }
 body.ar-home-open #arDialog,
 body.ev-event-mode #arDialog { visibility: visible !important; }
 #arDialog .ar-dialog-msg { white-space: pre-line; overflow-wrap: anywhere; max-height: 50vh; overflow-y: auto; }
