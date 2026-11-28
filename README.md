@@ -50,7 +50,7 @@ A self-contained mode for running short challenges with the public, with its own
 * **Start list:** pick the event, type the athlete's name, category and weight, and press **LARGAR**. The right side shows the animated Argus logo while visitors wait.
 * **Sprint 150 m:** flat, all-out, fastest time wins (about 30 s for an untrained visitor). The record ghost starts next to you.
 * **Climb 150 m:** 3% to 6% grade, about one minute for an untrained visitor; the trainer resistance follows the slope and the rider's weight counts.
-* **Zone Challenge 60 s:** one minute to score points; higher power zones score more per second, and holding Z5+ unlocks the top multiplier. To be fair to every visitor, the zones are scaled to the weight measured on the scale (reference FTP = 2.5 W/kg × weight) instead of a fixed FTP.
+* **Zone Challenge 60 s:** one minute to score points; the zone follows the average power of the last 3 seconds, higher zones score more per second, and holding Z5+ for 3 s unlocks the top multiplier. To be fair to every visitor, the zones are scaled to the weight measured on the scale (reference FTP = 2.5 W/kg × weight) instead of a fixed FTP.
 * **Broadcast HUD:** countdown, live classification tower, gap to the record, and a finish screen with podium; the result screen hands over to the next athlete after 20 seconds.
 * **Rankings by category:** overall, female and male rankings per event, with an operator reset per event.
 * **Fair Mode (operator lock):** blocks the virtual simulator so only real trainer efforts reach the ranking.
