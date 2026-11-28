@@ -754,8 +754,8 @@ body.ev-event-mode .modal-overlay:not(#eventLeaderboardModal):not(#raceHistoryMo
 }
 
 /* Blocks of other modes. */
-.ev-live[data-mode="sprint200"] [data-show]:not([data-show~="sprint200"]),
-.ev-live[data-mode="climb400"] [data-show]:not([data-show~="climb400"]),
+.ev-live[data-mode="sprint150"] [data-show]:not([data-show~="sprint150"]),
+.ev-live[data-mode="climb150"] [data-show]:not([data-show~="climb150"]),
 .ev-live[data-mode="timeTrial"] [data-show]:not([data-show~="timeTrial"]) {
     display: none !important;
 }

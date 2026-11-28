@@ -22,6 +22,7 @@ import { formatClock, zoneForPct } from './EventBroadcastHud.js';
 
 // Zone challenge: reference FTP = ZONE_WKG x rider weight (typical recreational adult).
 const ZONE_WKG = 2.5;
+const ZONE_WINDOW_S = 3;           // s of power averaged to pick the current zone
 const FAIR_MODE_KEY = 'argus.fairMode';
 const OVERTAKE_HYSTERESIS = 0.15; // s of gap before announcing a change of lead
 const FINISH_BANNER_MS = 2200;     // finish banner over the 3D before the result screen
@@ -76,13 +77,13 @@ function escapeHtml(value) {
 // Event hub (pt-BR, fair visitors): label of the LARGAR button and the tip per challenge.
 // `live` is the tag of the live graphics and the result screen, `countdown` the line under 3-2-1.
 const HUB_MODE_TEXT = {
-    sprint200: {
-        name: 'SPRINT 200 M', live: 'SPRINT 200 M',
+    sprint150: {
+        name: 'SPRINT 150 M', live: 'SPRINT 150 M',
         tip: 'O ghost do recorde larga ao seu lado. Bata o tempo dele até a chegada.',
         countdown: 'PREPARE-SE · O GHOST LARGA JUNTO'
     },
-    climb400: {
-        name: 'SUBIDA 400 M', live: 'SUBIDA 400 M',
+    climb150: {
+        name: 'SUBIDA 150 M', live: 'SUBIDA 150 M',
         tip: 'A resistência do rolo segue a ladeira e o seu peso conta. O ghost do recorde sobe junto.',
         countdown: 'A LADEIRA COMEÇA EM 3% · SEU PESO CONTA'
     },
@@ -126,22 +127,22 @@ export class ChallengeController {
 
         // Active modes. Distance races rank by the lowest time (ascending).
         this.modeMeta = {
-            sprint200: {
-                title: 'Sprint 200 m',
-                fullTitle: 'Sprint · 200 m',
+            sprint150: {
+                title: 'Sprint 150 m',
+                fullTitle: 'Sprint · 150 m',
                 metric: 'Time',
                 kind: 'race',
-                distance: 200,
+                distance: 150,
                 maxDuration: 90,
                 ascending: true
             },
-            climb400: {
-                title: 'Climb 400 m',
-                fullTitle: 'Climb · 400 m',
+            climb150: {
+                title: 'Climb 150 m',
+                fullTitle: 'Climb · 150 m',
                 metric: 'Time',
                 kind: 'race',
-                distance: 400,
-                maxDuration: 240,
+                distance: 150,
+                maxDuration: 150,
                 ascending: true
             },
             timeTrial: {
@@ -158,11 +159,13 @@ export class ChallengeController {
         this.legacyMeta = {
             sprint: { title: 'Sprint (legacy)', fullTitle: 'Sprint · Max Power (legacy)', unit: 'W' },
             kom: { title: 'KOM (legacy)', fullTitle: 'King of the Mountain (legacy)', unit: 'm' },
-            tt1k: { title: 'Time Trial 1 km (legacy)', fullTitle: 'Time Trial · 1 km (legacy)', time: true }
+            tt1k: { title: 'Time Trial 1 km (legacy)', fullTitle: 'Time Trial · 1 km (legacy)', time: true },
+            sprint200: { title: 'Sprint 200 m (legacy)', fullTitle: 'Sprint · 200 m (legacy)', time: true },
+            climb400: { title: 'Climb 400 m (legacy)', fullTitle: 'Climb · 400 m (legacy)', time: true }
         };
 
         this.leaderboards = Object.fromEntries(Object.keys(this.modeMeta).map((k) => [k, []]));
-        this.selectedMode = 'sprint200'; // highlighted row of the hub's start list
+        this.selectedMode = 'sprint150'; // highlighted row of the hub's start list
         this.inEventMode = false;        // between entering the hub and leaving it with ✕
         this.includeSimulated = false;
         this.fairMode = false;
@@ -881,10 +884,8 @@ export class ChallengeController {
             currentMultiplier: 1.0,
             consecutiveTimeInZ5Plus: 0,
             isZ5PlusActive: false,
-            powerHistory: [],
-            consistencyHistory: [],
-            consistencyFactor: 1.0,
-            consistencyTimer: 0,
+            powerWindow: [],    // { p, dt } samples of the last ZONE_WINDOW_S seconds
+            powerWindowTime: 0, // s covered by powerWindow
             zoneCounts: { z1: 0, z2: 0, z3: 0, z4: 0, z5: 0, z6: 0 }
         });
     }
@@ -1082,7 +1083,7 @@ export class ChallengeController {
             this.hud.setClock(formatClock(elapsed));
             const d = this.displayDistance(c, now);
             const ghostD = c.ghost ? c.ghost.distanceAt(elapsed) : null;
-            if (c.type === 'climb400') this.hud.setClimb(d, ghostD, this.lastTelemetry.grade);
+            if (c.type === 'climb150') this.hud.setClimb(d, ghostD, this.lastTelemetry.grade);
             else this.hud.setTrack(d, ghostD);
             this.hud.setGap(c.ghost ? c.gap : null);
             this.syncRaceMetrics(c);
@@ -1171,7 +1172,7 @@ export class ChallengeController {
         // Finish banner over the 3D while the rider rolls through the line.
         const vsRecord = c.record ? seconds - c.record.score : null;
         this.hud?.setClock(formatClock(seconds));
-        if (c.type === 'climb400') this.hud?.setClimb(c.distance, null, this.lastTelemetry.grade);
+        if (c.type === 'climb150') this.hud?.setClimb(c.distance, null, this.lastTelemetry.grade);
         else this.hud?.setTrack(c.distance, null);
         this.updateInlineLeaderboard();
         this.hud?.showFinish({
@@ -1421,22 +1422,29 @@ export class ChallengeController {
         const challenge = this.activeChallenge;
         const power = this.lastTelemetry.power || 0;
 
-        challenge.powerHistory.push(power);
-        if (challenge.powerHistory.length > 180) challenge.powerHistory.shift();
+        // Rolling average over ZONE_WINDOW_S seconds of real time, weighted by each
+        // frame's dt, so the zone does not depend on the frame rate of the 3D scene.
+        if (dt > 0) {
+            challenge.powerWindow.push({ p: power, dt });
+            challenge.powerWindowTime += dt;
+            while (challenge.powerWindow.length > 1
+                && challenge.powerWindowTime - challenge.powerWindow[0].dt >= ZONE_WINDOW_S) {
+                challenge.powerWindowTime -= challenge.powerWindow.shift().dt;
+            }
+        }
 
         if (!challenge.started) return;
 
         if (power <= 0) {
-            challenge.consistencyHistory = [];
-            challenge.consistencyTimer = 0;
-            challenge.consistencyFactor = 1.0;
             challenge.currentMultiplier = 1.0;
             challenge.consecutiveTimeInZ5Plus = 0;
             challenge.isZ5PlusActive = false;
             return;
         }
 
-        const avgPower = challenge.powerHistory.reduce((a, b) => a + b, 0) / challenge.powerHistory.length;
+        const avgPower = challenge.powerWindowTime > 0
+            ? challenge.powerWindow.reduce((sum, s) => sum + s.p * s.dt, 0) / challenge.powerWindowTime
+            : power;
         const pct = challenge.ftp > 0 ? (avgPower / challenge.ftp) * 100 : 0;
 
         let zone;
@@ -1479,37 +1487,11 @@ export class ChallengeController {
             ? 2.2
             : baseMultiplier;
 
-        challenge.consistencyHistory.push(power);
-        if (challenge.consistencyHistory.length > 600) {
-            const excess = challenge.consistencyHistory.length - 600;
-            challenge.consistencyHistory.splice(0, excess);
-        }
-
-        if (challenge.consistencyHistory.length >= 600) {
-            const max = Math.max(...challenge.consistencyHistory);
-            const min = Math.min(...challenge.consistencyHistory);
-            const mean = challenge.consistencyHistory.reduce((a, b) => a + b, 0) / challenge.consistencyHistory.length;
-            const variation = mean > 0 ? ((max - min) / mean) * 100 : 999;
-
-            if (variation < 5) {
-                challenge.consistencyTimer += dt;
-            } else {
-                challenge.consistencyTimer = 0;
-                challenge.consistencyFactor = 1.0;
-            }
-
-            while (challenge.consistencyTimer >= 10) {
-                challenge.consistencyFactor *= 1.2;
-                challenge.consistencyTimer -= 10;
-            }
-        }
-
-        const activeMultiplier = zoneMultiplier * challenge.consistencyFactor;
-        challenge.currentMultiplier = activeMultiplier;
+        challenge.currentMultiplier = zoneMultiplier;
         challenge.currentPct = pct;
         challenge.baseMultiplier = baseMultiplier;
 
-        challenge.score += activeMultiplier * dt;
+        challenge.score += zoneMultiplier * dt;
     }
 
     /** Zone Challenge graphics: score, multiplier, zone bar, current zone and metric strip. */
@@ -1538,7 +1520,6 @@ export class ChallengeController {
             return `Segure a Z5+ por ${Math.max(0, 3 - c.consecutiveTimeInZ5Plus).toFixed(1)} s para liberar ×${(c.baseMultiplier || zone.mult).toFixed(1)}`;
         }
         if (zone.id >= 5) return 'Bônus máximo da zona liberado. Mantenha!';
-        if (c.consistencyFactor > 1) return `Ritmo constante: bônus ×${c.consistencyFactor.toFixed(1)}`;
         return 'Suba de zona para multiplicar os pontos.';
     }
 

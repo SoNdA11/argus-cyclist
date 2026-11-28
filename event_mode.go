@@ -36,10 +36,12 @@ type eventCourse struct {
 // eventCourses are the distance races, ranked by the lowest time. The runout
 // after the finish keeps the rider on the course while the result is computed.
 var eventCourses = map[string]eventCourse{
-	"sprint200": {Distance: 200, Grades: []float64{0}},
-	"climb400":  {Distance: 400, Grades: []float64{3, 5, 6, 6, 6}},
-	// "tt1k" (Time Trial 1 km) was retired: too long for a fair demo. Its records stay
-	// in the history but are no longer ranked or accepted.
+	"sprint150": {Distance: 150, Grades: []float64{0}},
+	"climb150":  {Distance: 150, Grades: []float64{3, 5, 6, 6, 6}},
+	// Retired modes: their records stay in the history but are no longer ranked or
+	// accepted. "tt1k" (Time Trial 1 km) was too long for a fair demo; "sprint200" and
+	// "climb400" were too hard for untrained visitors and became sprint150 / climb150
+	// (new ids, so times over different distances never share a ranking or a ghost).
 }
 
 const (

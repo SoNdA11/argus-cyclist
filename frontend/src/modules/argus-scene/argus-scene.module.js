@@ -1050,7 +1050,7 @@ function setCourse(profile){
 }
 // [Argus app] distance-to-go boards every MARK_STEP m on the right shoulder, facing the rider:
 // navy board, yellow seven-segment digits and a small "m", on a wooden post.
-const MARK_STEP=100;
+const MARK_STEP=50;
 const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcfgd'};
 function buildMarker(mb,s,meters){
   const Q=gateFrame(s),D=7.1,BW=0.95,B0=1.55,B1=2.45,y=COL_MARK.ink,front=-0.035;
