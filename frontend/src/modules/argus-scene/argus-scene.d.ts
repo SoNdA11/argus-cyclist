@@ -60,6 +60,8 @@ export interface ArgusRace {
   finish?: number;
   /** [Argus app] Course elevation from the start line (m); the road follows it during the race. */
   profile?: { d: number; h: number }[];
+  /** [Argus app] false builds only the beachfront scenery, without gates or distance boards. */
+  gates?: boolean;
 }
 
 export interface ArgusSceneState {
@@ -100,7 +102,7 @@ export interface ArgusScene {
   resetRide(): void;
   /** [Argus app] Stops the rider immediately (speed, power and cadence set to zero). */
   halt(): void;
-  /** [Argus app] Draws the start/finish gates (replacing the previous ones). */
+  /** [Argus app] Draws the start/finish gates (replacing the previous ones) and the beachfront along the course. */
   setRace(race: ArgusRace | null): void;
   /** [Argus app] Translucent ghost in the left lane; the provider is called every frame. */
   setGhost(provider: (() => ArgusGhostSample | null) | null, label?: string | null): void;

@@ -241,7 +241,7 @@ const terrBase=s=>3.5*Math.sin(s/190)+1.6*Math.sin(s/71+1.3)+0.35*Math.sin(s/29+
 // [Argus app] race relief: while a race is set the road follows the course's elevation profile
 // from the start line on (flat sprint, climb only uphill), continuing at the last grade after
 // the runout; behind the line it eases from the procedural terrain to the start level.
-let course=null; // {origin, base, d:[m], h:[m from the start], tail: grade (m/m)}
+let course=null;let ORLA=null; // [Argus app] beachfront set piece of the event races (see planOrla) // {origin, base, d:[m], h:[m from the start], tail: grade (m/m)}
 function courseY(s){
   const c=course,x=s-c.origin;
   if(x<=0)return lerp(terrBase(s),c.base,smooth(-160,-30,x));
@@ -257,7 +257,9 @@ const roadXD=s=>(roadX(s+0.5)-roadX(s-0.5));
 const biomeAt=s=>0.5+0.5*Math.sin(s/260);
 const cliffEdge=s=>46+7*vnoise(s*0.012,9.3);
 const SEA=-9.6;
-function groundY(s,d){
+// [Argus app] the beachfront reshapes the ground along the race course (orlaGround).
+function groundY(s,d){return orlaGround(s,d,groundY0(s,d));}
+function groundY0(s,d){
   const r=terr(s)-0.06;
   if(d>=-5.5&&d<=5.5)return r;
   if(d>0){const n1=vnoise(s*0.03,d*0.035),n2=vnoise(s*0.007+7,d*0.009);return r+smooth(5.5,42,d)*(1.2+6.5*n1)+smooth(50,230,d)*(10+34*n2);}
@@ -364,6 +366,270 @@ function jangada(mb,b,s,seed){const k={w:0,kind:2},ry=hash(seed,1)*0.6;boxR(mb,a
 
 // ---- chunks
 const CH=100,chunks=new Map(),turbines=[];
+// ---- [Argus app] road-frame geometry helpers for set pieces.
+// Road frame at s: P(w across (+right), y up from the road, u along the road).
+function vframe(s){
+  const c=[roadX(s),terr(s),-s],f=norm([roadXD(s),0,-1]),r=norm(cross(f,[0,1,0]));
+  return(w,y,u=0)=>add(c,add(mul(r,w),add([0,y,0],mul(f,u))));
+}
+// Quad with its normal turned away from `inside` (robust to mirrored geometry).
+function vquad(mb,a,b,c,d,m,inside){
+  const n=cross(sub(b,a),sub(c,a)),mid=mul(add(add(a,b),add(c,d)),0.25);
+  if(inside&&dot(n,sub(mid,inside))<0)mb.quad(a,d,c,b,m);else mb.quad(a,b,c,d,m);
+}
+// Box in road-frame coordinates: w0..w1 across, y0..y1 up, u0..u1 along.
+function vbox(mb,P,w0,w1,y0,y1,u0,u1,m){
+  const v=[P(w0,y0,u0),P(w1,y0,u0),P(w1,y1,u0),P(w0,y1,u0),P(w0,y0,u1),P(w1,y0,u1),P(w1,y1,u1),P(w0,y1,u1)];
+  const ctr=P((w0+w1)/2,(y0+y1)/2,(u0+u1)/2);
+  [[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]].forEach(f=>vquad(mb,v[f[0]],v[f[1]],v[f[2]],v[f[3]],m,ctr));
+}
+function vtri(mb,a,b,c,m,inside){const n=cross(sub(b,a),sub(c,a));if(inside&&dot(n,sub(mul(add(add(a,b),c),1/3),inside))<0)mb.tri(a,c,b,m);else mb.tri(a,b,c,m);}
+// ---- [Argus app] "Orla potiguar": a beachfront avenue (Ponta Negra style) built
+// along the race course while a race is set. The sea side stays open (promenade, kiosks,
+// palms, beach); the city side gets a low front row of buildings and taller towers behind.
+const OC={
+  wall:['#f4f1ea','#ece4d6','#e2ddd3','#f1e8d8','#d9d4cb','#efe6dc','#e8dccb','#d6dbe0'].map(cc),
+  accent:['#c98a5b','#7c94a8','#a8b3a0','#c7a77a','#8f9ba6','#b98c7a'].map(cc),
+  glass:cc('#3b4d60'),glassL:cc('#8ea6b8'),frame:cc('#e9e9e6'),dark:cc('#30353c'),slab:cc('#f7f6f2'),
+  stoneL:cc('#d8d0bf'),paveA:cc('#b4876a'),paveB:cc('#a47a5e'),wallSea:cc('#bdb4a2'),walk:cc('#aea799'),walkD:cc('#a59e90'),curb:cc('#948d80'),gutter:cc('#7f7c76'),
+  roofT:cc('#a9583a'),tank:cc('#3b6fa0'),straw:cc('#c4a36a'),strawD:cc('#a98a52'),wood:cc('#8a6a4a'),
+  palmTrunk:cc('#8c7a62'),frond:cc('#4d7f3a'),frondD:cc('#3a6430'),coco:cc('#7a6a2a'),lawn:cc('#6a8f4b'),hedge:cc('#47703c'),oiti:cc('#3f6b35'),oitiD:cc('#2f5229'),
+  lamp:cc('#9aa3ad'),led:cc('#fff7d6'),bench:cc('#9a7452'),asph:cc('#4a4e56'),zebra:cc('#efefe8'),
+  skin:['#f1c7a5','#d9a27c','#b97c57','#8d5a3b','#6b4430'].map(cc),
+  cloth:['#2f4a6d','#c8c3b8','#7a2f35','#3f6b4a','#d9d4c8','#1f2328','#b5653f','#5b7fa3','#e3c25a','#8a8f96'].map(cc),
+  carC:['#e9e9e6','#b9bec4','#6d737a','#1e2126','#7a1f24','#284a73','#d8d2c4'].map(cc),
+  umb:['#e8e2d4','#2f6f9a','#d0603e','#e3b54a','#3f7f6a'].map(cc),
+  sand:cc('#dcc08a'),sandD:cc('#c9aa72'),veg:cc('#7d8a52'),vegD:cc('#6a7444')
+};
+function orlaW(s){return ORLA?smooth(ORLA.a-50,ORLA.a,s)*smooth(ORLA.b+50,ORLA.b,s):0;}
+// Ground override: flat promenade and a gentle beach down to the sea on the left,
+// flat building lots on the right, blended into the natural terrain at the ends.
+function orlaGround(s,d,g){
+  const w=orlaW(s);if(w<=0||(d>=-5.5&&d<=5.5))return g;
+  const r=terr(s)-0.06;let o;
+  if(d<0){const a=-d;o=a<15?r+0.25:a<17?lerp(r+0.25,r-0.9,smooth(15,17,a)):lerp(r-0.9,-10.8,smooth(17,92,a));}
+  else o=d<46?r+0.25+smooth(30,46,d)*3.2:lerp(r+3.45,Math.max(g,r+3.45),smooth(46,90,d));
+  return lerp(g,o,w);
+}
+function inOrla(s,d){return ORLA&&s>ORLA.a-6&&s<ORLA.b+6&&(d<0?d>-115:d<64);}
+
+function planOrla(race){
+  const R=rng(4211+Math.round(race.finish)),st0=Number.isFinite(race.start)?race.start:0;
+  const a=origin+st0-70,b=origin+race.finish+330,bEnd=origin+race.finish+150,gates=race.gates===false?[]:[origin+st0,origin+race.finish]; // no gaps without gates
+  const items=[],nearGate=(s0,s1,m=7)=>gates.some(g=>s1>g-m&&s0<g+m);
+  // front row (right): low buildings on lots, with gaps
+  for(let s=a+4,k=0;s<bEnd;){
+    const w=13+R()*10;
+    if(!nearGate(s,s+w)){const r=R();items.push({t:'bld',s:s+w/2,w,kind:r<0.4?'res':r<0.7?'pousada':'shops',floors:r<0.4?4+Math.floor(R()*3):2+Math.floor(R()*2),
+      wall:OC.wall[Math.floor(R()*OC.wall.length)],acc:OC.accent[Math.floor(R()*OC.accent.length)],seed:k++,car:R()<0.7});}
+    s+=w+3+R()*6;
+  }
+  // back row: towers on the slope
+  for(let s=a+10,k=0;s<bEnd+60;){const w=16+R()*10;items.push({t:'tower',s:s+w/2,w,floors:9+Math.floor(R()*9),wall:OC.wall[Math.floor(R()*OC.wall.length)],acc:OC.accent[Math.floor(R()*OC.accent.length)],seed:100+k++});s+=w+8+R()*14;}
+  // promenade furniture (left)
+  for(let s=a+3;s<b;s+=8.5+R()*3)items.push({t:'palm',s,d:-(13.4+R()*0.8),seed:Math.floor(R()*1e6)});
+  for(let s=a+12;s<b;s+=26)if(!nearGate(s,s,3))items.push({t:'lamp',s});
+  for(let s=a+20;s<b;s+=19+R()*8)items.push({t:'bench',s});
+  for(let s=a+30,k=0;s<b-40;s+=48+R()*14)items.push({t:'kiosk',s,seed:k++});
+  for(let s=a+25;s<b;s+=11+R()*12){const d=-(34+R()*26);items.push({t:'umbrella',s,d,seed:Math.floor(R()*1e6)});}
+  items.push({t:'lifeguard',s:origin+st0+(race.finish-st0)*0.55,seed:7});
+  items.push({t:'zebra',s:origin+st0+(race.finish-st0)*0.45});
+  // right sidewalk: street trees
+  for(let s=a+6;s<bEnd;s+=14+R()*6)if(!nearGate(s,s,4))items.push({t:'oiti',s,seed:Math.floor(R()*1e6)});
+  items.push({t:'dune',s:origin+race.finish+330});
+  return{a,b,bEnd,items};
+}
+
+// ---------- props
+function oPalm(mb,b,h,s,seed){
+  // coconut palm: curved ringed trunk, drooping pinnate fronds and a coconut cluster
+  const lean=(hash(seed,1)-0.5)*0.5,az=hash(seed,2)*TAU,dir=[Math.cos(az),0,Math.sin(az)],tm=M(OC.palmTrunk,null,s,{w:0});
+  let p=b;const N=8;
+  for(let i=1;i<=N;i++){const t=i/N,q=add(b,add(mul(dir,lean*h*t*t),[0,h*t,0]));tube(mb,p,q,0.2-0.07*t,0.2-0.07*(t+1/N),7,tm,i===N);p=q;}
+  const top=p;
+  for(let k=0;k<4;k++)blob(mb,add(top,[Math.cos(k*1.7)*0.22,-0.25,Math.sin(k*1.7)*0.22]),0.14,0.16,0.14,M(OC.coco,null,s,{w:0}),seed+k,0.1);
+  const nf=10;
+  for(let f=0;f<nf;f++){
+    const a=f/nf*TAU+hash(seed,f+3)*0.4,ux=Math.cos(a),uz=Math.sin(a),L=3.4+hash(seed,f+9)*0.9,up=0.55-0.25*hash(seed,f+5);
+    let q0=top;const seg=6,mat=M(OC.frondD,OC.frond,s,{mode:2,anc:top,w:0.7});
+    for(let k=1;k<=seg;k++){const t=k/seg,q1=add(top,[ux*L*t,L*(up*t-0.75*t*t),uz*L*t]);
+      const side=[-uz,0,ux],wd=0.55*Math.sin(Math.PI*Math.min(1,t*1.15));
+      mb.tri(q0,q1,add(add(q0,mul(side,wd)),[0,-0.18,0]),mat);mb.tri(q0,add(add(q0,mul(side,-wd)),[0,-0.18,0]),q1,mat);
+      tube(mb,q0,q1,0.03,0.025,3,M(OC.palmTrunk,null,s,{w:0}),false);q0=q1;}
+  }
+}
+function oUmbrella(mb,b,s,seed,col){
+  const c=col||OC.umb[Math.floor(hash(seed,1)*OC.umb.length)],c2=OC.umb[0],top=add(b,[0,2.3,0]);
+  tube(mb,b,top,0.03,0.03,4,M(OC.frame,null,s,{w:0}),false);
+  const n=8,r=1.25,ap=add(top,[0,0.25,0]);
+  for(let k=0;k<n;k++){const a0=k/n*TAU,a1=(k+1)/n*TAU,p0=add(top,[Math.cos(a0)*r,-0.2,Math.sin(a0)*r]),p1=add(top,[Math.cos(a1)*r,-0.2,Math.sin(a1)*r]);
+    const m=M(k%2?c:c2,null,s,{w:0});mb.tri(ap,p1,p0,m);mb.tri(ap,p0,p1,m);}
+}
+function oChair(mb,b,ry,s,col){const m=M(col,null,s,{w:0});boxR(mb,add(b,[0,0.42,0]),0.22,0.03,0.22,ry,m);const cs=Math.cos(ry),sn=Math.sin(ry);boxR(mb,add(b,[-0.2*sn,0.65,-0.2*cs]),0.22,0.22,0.03,ry,m);
+  for(const[x,z]of[[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]])tube(mb,add(b,[x*cs+z*sn,0,-x*sn+z*cs]),add(b,[x*cs+z*sn,0.42,-x*sn+z*cs]),0.02,0.02,3,m,false);}
+function oCar(mb,P0,w,u,s,seed,alongRoad,y0=0){
+  const P=(a,y,c)=>P0(a,y+y0,c); // y0: height of the surface the wheels stand on
+  const col=OC.carC[Math.floor(hash(seed,1)*OC.carC.length)],m=M(col,null,s,{w:0}),g=M(OC.dark,null,s,{w:0}),tyre=M(cc('#1b1c1f'),null,s,{w:0});
+  const box=(w0,w1,y0,y1,u0,u1,mm)=>alongRoad?vbox(mb,P,w+w0,w+w1,y0,y1,u+u0,u+u1,mm):vbox(mb,P,w+u0,w+u1,y0,y1,u+w0,u+w1,mm);
+  box(-0.88,0.88,0.32,0.95,-2.1,2.1,m);box(-0.8,0.8,0.95,1.45,-1.0,1.05,g);box(-0.72,0.72,1.45,1.5,-0.9,0.95,m);
+  box(-0.9,0.9,0.5,0.62,2.05,2.12,M(cc('#e9e4d0'),null,s,{w:0,kind:3}));box(-0.9,0.9,0.55,0.65,-2.12,-2.05,M(cc('#b5302c'),null,s,{w:0}));
+  for(const du of[-1.35,1.35])for(const dw of[-0.82,0.82]){const c0=alongRoad?P(w+dw*1.04,0.32,u+du):P(w+du,0.32,u+dw*1.04),c1=alongRoad?P(w+dw*0.92,0.32,u+du):P(w+du,0.32,u+dw*0.92);tube(mb,c0,c1,0.32,0.32,8,tyre);}
+}
+function oKiosk(mb,it){
+  const P=vframe(it.s),s=it.s,y=groundY(it.s,-24)-terr(it.s),wd=M(OC.wood,null,s,{w:0}),wall=M(OC.wall[it.seed%OC.wall.length],null,s,{w:0});
+  const c=-24;vbox(mb,P,c-4.5,c+4.5,y-1,y+0.35,-4.5,4.5,M(OC.wood,null,s,{w:0}));             // wooden deck
+  vbox(mb,P,c-1.8,c+1.8,y+0.35,y+1.4,-1.8,1.8,wall);vbox(mb,P,c-1.9,c+1.9,y+1.4,y+1.5,-1.9,1.9,M(OC.slab,null,s,{w:0}));
+  for(const[w,u]of[[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]])tube(mb,P(c+w,y+1.5),P(c+w,y+3.0),0.07,0.07,6,wd);
+  // thatched pyramid roof with a darker rim
+  const ap=P(c,y+4.9),cs=[P(c-2.9,y+2.9,-2.9),P(c+2.9,y+2.9,-2.9),P(c+2.9,y+2.9,2.9),P(c-2.9,y+2.9,2.9)],ins=P(c,y+3.2);
+  for(let k=0;k<4;k++){vtri(mb,cs[k],cs[(k+1)%4],ap,M(OC.straw,OC.strawD,s,{w:0}),ins);}
+  for(let k=0;k<4;k++){const p0=cs[k],p1=cs[(k+1)%4];vquad(mb,p0,p1,add(p1,[0,-0.25,0]),add(p0,[0,-0.25,0]),M(OC.strawD,null,s,{w:0}),ins);}
+  vbox(mb,P,c+2.0,c+2.08,y+2.5,y+3.1,-1.3,1.3,M(OC.accent[it.seed%OC.accent.length],null,s,{w:0}));  // sign board facing the road
+  // tables with umbrellas and chairs on the deck
+  for(const[w,u]of[[-3.4,-3.2],[-3.4,3.2],[3.3,-3.2],[3.3,3.2]]){const b=P(c+w,y+0.35,u);oUmbrella(mb,b,s,it.seed*7+u+w,OC.umb[(it.seed+1)%OC.umb.length]);
+    tube(mb,b,add(b,[0,0.72,0]),0.04,0.04,4,M(OC.frame,null,s,{w:0}),false);tube(mb,add(b,[0,0.72,0]),add(b,[0,0.75,0]),0.45,0.45,8,M(OC.frame,null,s,{w:0}));
+    for(let k=0;k<3;k++){const a=k/3*TAU+0.4;oChair(mb,add(b,[Math.cos(a)*0.75,0,Math.sin(a)*0.75]),-a+Math.PI/2,s,OC.frame);}}
+}
+function oLifeguard(mb,it){
+  const P=vframe(it.s),s=it.s,c=-44,y=groundY(it.s,-44)-terr(it.s),wd=M(OC.wood,null,s,{w:0}),red=M(cc('#c8423a'),null,s,{w:0});
+  for(const[w,u]of[[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]])tube(mb,P(c+w,y-1.5,u),P(c+w*0.8,y+3.0,u*0.8),0.08,0.08,5,wd);
+  vbox(mb,P,c-1.3,c+1.3,y+3.0,y+3.15,-1.3,1.3,wd);vbox(mb,P,c-1.2,c+1.2,y+3.15,y+4.1,-1.2,1.2,red);vbox(mb,P,c-1.45,c+1.45,y+4.6,y+4.75,-1.45,1.45,M(OC.slab,null,s,{w:0}));
+  for(const[w,u]of[[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]])tube(mb,P(c+w,y+4.1),P(c+w,y+4.6),0.04,0.04,4,wd,false);
+  vbox(mb,P,c-1.25,c-1.18,y+3.3,y+3.9,-0.8,0.8,M(OC.slab,null,s,{w:0}));
+}
+function oLamp(mb,it){
+  for(const side of[-1,1]){const P=vframe(it.s+(side>0?13:0)),w=side<0?-6.0:8.7,m=M(OC.lamp,null,it.s,{w:0}),base=P(w,0.25),top=P(w,7.6),arm=P(w-side*1.6,7.9);
+    if(side>0&&it.s+13>ORLA.bEnd)continue;
+    tube(mb,base,top,0.11,0.07,7,m);tube(mb,top,arm,0.05,0.05,5,m);boxR(mb,add(arm,[0,-0.08,0]),0.45,0.06,0.18,0,M(OC.led,null,it.s,{w:0,kind:3}));}
+}
+function oBench(mb,it){const P=vframe(it.s),s=it.s,m=M(OC.bench,null,s,{w:0}),i=M(OC.lamp,null,s,{w:0});
+  vbox(mb,P,-12.6,-12.0,0.68,0.76,-1.0,1.0,m);vbox(mb,P,-12.65,-12.55,0.76,1.15,-1.0,1.0,m);for(const u of[-0.85,0.85])vbox(mb,P,-12.6,-12.05,0.25,0.68,u-0.05,u+0.05,i);}
+// Square tree pit: low stone curb with a lawn and a few grass tufts inside, centred at (w, u)
+// on a walk whose surface is at height y.
+function oTreePit(mb,P,w,u,y,r,s,seed){const c=M(OC.curb,null,s,{w:0}),g=M(OC.lawn,null,s,{w:0}),t=0.1,h=y+0.09;
+  vbox(mb,P,w-r,w+r,y,h,u-r,u-r+t,c);vbox(mb,P,w-r,w+r,y,h,u+r-t,u+r,c);
+  vbox(mb,P,w-r,w-r+t,y,h,u-r+t,u+r-t,c);vbox(mb,P,w+r-t,w+r,y,h,u-r+t,u+r-t,c);
+  vquad(mb,P(w-r+t,y+0.06,u-r+t),P(w+r-t,y+0.06,u-r+t),P(w+r-t,y+0.06,u+r-t),P(w-r+t,y+0.06,u+r-t),g,P(w,y-1,u));
+  for(let k=0;k<7;k++){const b=P(w+(hash(seed,k)-0.5)*(r*2-0.35),y+0.06,u+(hash(seed,k+20)-0.5)*(r*2-0.35)),a=hash(seed,k+40)*TAU;
+    for(let j=0;j<3;j++){const a2=a+j*2.1;mb.tri(add(b,[Math.cos(a2)*0.05,0,Math.sin(a2)*0.05]),add(b,[-Math.cos(a2)*0.05,0,-Math.sin(a2)*0.05]),add(b,[Math.cos(a2+1)*0.1,0.18,Math.sin(a2+1)*0.1]),M(COL.grassD,COL.grassW,s,{mode:2,anc:b}));}}
+}
+function oOiti(mb,it){const P=vframe(it.s),b=P(8.0,0.25),s=it.s,h=4.2+hash(it.seed,1)*1.2,tm=M(OC.palmTrunk,null,s,{w:0});
+  // trunk up into the crown, with branches out to the lower foliage clumps
+  const top=add(b,[0,h*0.68,0]);tube(mb,b,top,0.17,0.11,6,tm);
+  for(let k=0;k<12;k++){const a=hash(it.seed,k)*TAU,rr=0.4+1.1*hash(it.seed,k+40),c=add(b,[Math.cos(a)*rr,h*(0.7+0.25*hash(it.seed,k+9)),Math.sin(a)*rr]),r=0.55+0.3*hash(it.seed,k+29);
+    if(k<5)tube(mb,add(b,[0,h*(0.45+0.05*k),0]),c,0.08,0.05,5,tm,false);
+    blob(mb,c,r,r*0.7,r,M(OC.oitiD,OC.oiti,s,{mode:2,anc:c,w:0.5}),it.seed+k,0.3);}
+  oTreePit(mb,P,8.0,0,0.22,0.8,s,it.seed);}
+function oZebra(mb,it){const P=vframe(it.s),m=M(OC.zebra,null,it.s,{w:0});for(let w=-3.9;w<3.9;w+=0.9)vquad(mb,P(w,0.045,-1.6),P(w+0.5,0.045,-1.6),P(w+0.5,0.045,1.6),P(w,0.045,1.6),m,P(w,-1,0));}
+
+// ---------- buildings
+// Facade band of windows on one face. face: 'front' (towards the road) or 'side' at u=±hw.
+function oWindows(mb,P,w0,w1,hw,y0,y1,s,pitch,glass,frame,kind){
+  // Glass and frames stand clear of the wall (no coplanar faces) so they do not z-fight.
+  if(kind==='front'){for(let u=-hw+0.7;u<hw-0.6;u+=pitch){vbox(mb,P,w0-0.12,w0-0.03,y0,y1,u,u+pitch-0.38,glass);vbox(mb,P,w0-0.2,w0-0.03,y0,y1,u+pitch-0.38,u+pitch-0.3,frame);}
+    vbox(mb,P,w0-0.22,w0-0.03,y0-0.1,y0,-hw+0.6,hw-0.6,frame);}
+  else for(const sd of[-1,1])for(let w=w0+0.8;w<w1-0.6;w+=pitch)vbox(mb,P,w,w+pitch-0.5,y0,y1,sd>0?hw+0.03:-hw-0.12,sd>0?hw+0.12:-hw-0.03,glass);
+}
+function oBuilding(mb,it){
+  const P=vframe(it.s),s=it.s,hw=it.w/2,F=13+(it.seed%3)*1.5,D=13+(it.seed%4),fh=3.0,g0=4.0,n=it.floors,H=g0+(n-1)*fh;
+  const wall=M(it.wall,null,s,{w:0}),acc=M(it.acc,null,s,{w:0}),glass=M(OC.glass,OC.glassL,s,{w:0.3}),frame=M(OC.frame,null,s,{w:0}),slab=M(OC.slab,null,s,{w:0}),dark=M(OC.dark,null,s,{w:0});
+  // lot: low wall with railing along the sidewalk, lawn strip, paved parking
+  vbox(mb,P,9.05,F,-1,0.3,-hw-1,hw+1,M(OC.walkD,null,s,{w:0}));
+  vbox(mb,P,9.05,10.6,0.3,0.34,-hw-1,hw+1,M(OC.lawn,null,s,{w:0}));
+  vbox(mb,P,9.0,9.25,0.25,0.75,-hw-1,hw+1,M(OC.wallSea,null,s,{w:0}));
+  for(let u=-hw-0.9;u<=hw+0.9;u+=0.28)vbox(mb,P,9.1,9.15,0.75,1.6,u-0.015,u+0.015,dark);
+  vbox(mb,P,9.05,9.2,1.6,1.65,-hw-1,hw+1,dark);
+  for(let u=-hw+1;u<hw;u+=2.6)blob(mb,P(9.9,0.6,u),0.45,0.4,0.45,M(OC.hedge,null,s,{w:0}),it.seed*9+Math.round(u),0.2);
+  // car parked along the facade, between the lawn strip and the building; lobbies keep their
+  // canopy columns (at F-2.4) clear, so the car goes in front of them only on deep lots
+  const cw=it.kind==='shops'?F-1.5:F-4.4>=10.6?F-3.5:null;
+  if(it.car&&cw!==null)oCar(mb,P,cw,-hw+3.2,s,it.seed*13+1,true,0.3);
+  // body
+  vbox(mb,P,F,F+D,-2,H,-hw,hw,wall);
+  // ground floor: shops with awnings, or a glass lobby with a canopy
+  if(it.kind==='shops'){const n2=Math.max(2,Math.floor(it.w/5));for(let i=0;i<n2;i++){const u0=-hw+0.4+i*(it.w-0.8)/n2,u1=u0+(it.w-0.8)/n2-0.4;
+      vbox(mb,P,F-0.12,F-0.03,0.3,3.0,u0,u1,glass);vbox(mb,P,F-0.16,F-0.03,3.0,3.3,u0,u1,acc);
+      vquad(mb,P(F,3.0,u0),P(F,3.0,u1),P(F-1.4,2.55,u1),P(F-1.4,2.55,u0),M(OC.accent[(it.seed+i)%OC.accent.length],null,s,{w:0}),P(F+1,2,0));}}
+  else{vbox(mb,P,F-0.12,F-0.03,0.3,3.2,-hw*0.45,hw*0.45,glass);vbox(mb,P,F-2.6,F,3.3,3.5,-hw*0.55,hw*0.55,slab);
+    for(const u of[-hw*0.5,hw*0.5])tube(mb,P(F-2.4,0.3,u),P(F-2.4,3.3,u),0.08,0.08,6,frame);}
+  vbox(mb,P,F-0.1,F,g0-0.25,g0,-hw-0.05,hw+0.05,slab);
+  // upper floors
+  for(let f=1;f<n;f++){const y=g0+(f-1)*fh;
+    if(it.kind==='res'){vbox(mb,P,F-1.3,F,y,y+0.18,-hw+0.4,hw-0.4,slab);                       // balcony slab
+      vbox(mb,P,F-1.28,F-1.22,y+0.18,y+1.15,-hw+0.45,hw-0.45,M(OC.glassL,null,s,{w:0}));       // glass railing
+      vbox(mb,P,F-1.3,F-1.2,y+1.12,y+1.2,-hw+0.4,hw-0.4,frame);
+      oWindows(mb,P,F,F+D,hw,y+0.35,y+2.6,s,2.4,glass,frame,'front');}
+    else{oWindows(mb,P,F,F+D,hw,y+0.9,y+2.3,s,1.9,glass,frame,'front');if(it.seed%2===0)vbox(mb,P,F-0.14,F-0.03,y+0.3,y+0.82,-hw,hw,acc);}
+    vbox(mb,P,F-0.12,F,y+2.85,y+3.0,-hw-0.06,hw+0.06,slab);
+    oWindows(mb,P,F,F+D,hw,y+0.9,y+2.3,s,3.2,glass,frame,'side');}
+  vbox(mb,P,F-0.24,F+0.05,0.3,H,-hw-0.06,-hw+0.5,acc);                                         // accent pilaster
+  // roof: parapet, tiled hip on pousadas, water tank and machine house on the others
+  vbox(mb,P,F-0.1,F+D+0.1,H,H+0.6,-hw-0.1,hw+0.1,wall);vbox(mb,P,F-0.15,F+D+0.15,H+0.6,H+0.7,-hw-0.15,hw+0.15,slab);
+  if(it.kind==='pousada'){const ins=P(F+D/2,H+0.7,0),A=P(F,H+0.7,-hw),B=P(F,H+0.7,hw),C=P(F+D,H+0.7,hw),E=P(F+D,H+0.7,-hw),r1=P(F+D/2,H+3.2,-hw+D/2),r2=P(F+D/2,H+3.2,hw-D/2),rt=M(OC.roofT,null,s,{w:0});
+    vquad(mb,A,B,r2,r1,rt,ins);vquad(mb,E,C,r2,r1,rt,ins);vtri(mb,A,E,r1,rt,ins);vtri(mb,B,C,r2,rt,ins);}
+  else{vbox(mb,P,F+D-5,F+D-1.5,H+0.7,H+2.6,-hw+1,-hw+4,wall);vbox(mb,P,F+D-4.6,F+D-1.9,H+2.6,H+3.6,-hw+1.4,-hw+3.6,M(OC.tank,null,s,{w:0}));
+    tube(mb,P(F+D-2,H+0.7,hw-1.5),P(F+D-2,H+4.5,hw-1.5),0.03,0.03,3,dark,false);}
+}
+function oTower(mb,it){
+  const P=vframe(it.s),s=it.s,hw=it.w/2,F=50+(it.seed%4)*4,D=16,fh=3.0,H=it.floors*fh;
+  const wall=M(it.wall,null,s,{w:0}),glass=M(OC.glass,OC.glassL,s,{w:0.3}),frame=M(OC.frame,null,s,{w:0}),slab=M(OC.slab,null,s,{w:0}),acc=M(it.acc,null,s,{w:0});
+  const y0=groundY(s,F)-terr(s)+3.0;vbox(mb,P,F,F+D,y0-7,y0+H,-hw,hw,wall);
+  for(let f=0;f<it.floors;f++){const y=y0+f*fh;
+    vbox(mb,P,F-1.1,F,y+2.85,y+3.0,-hw+0.8,hw-0.8,slab);vbox(mb,P,F-1.08,F-1.02,y+3.0,y+3.95,-hw+0.85,hw-0.85,M(OC.glassL,null,s,{w:0}));
+    oWindows(mb,P,F,F+D,hw,y+0.4,y+2.6,s,2.6,glass,frame,'front');
+    if(f%2===0)oWindows(mb,P,F,F+D,hw,y+0.8,y+2.3,s,3.4,glass,frame,'side');}
+  vbox(mb,P,F-0.24,F+0.04,y0,y0+H,-1.2,1.2,acc);
+  vbox(mb,P,F+D-7,F+D-2,y0+H,y0+H+3.2,-3,3,wall);vbox(mb,P,F+D-6.5,F+D-2.5,y0+H+3.2,y0+H+4.4,-2.4,2.4,M(OC.tank,null,s,{w:0}));
+}
+function oDune(mb,it){
+  // big coastal dune at the end of the beach: bare sand facing the road, scrub behind
+  const P=vframe(it.s),c=P(-250,0,0),R0=130,H=58,NR=12,NA=32,pt=(i,j)=>{const r=R0*i/NR,a=j/NA*TAU,x=Math.cos(a),z=Math.sin(a),k=1-Math.pow(r/R0,2);
+    const n=0.8+0.4*vnoise(x*2.3+5,z*2.3+3)+0.08*vnoise(x*7,z*7);return[c[0]+x*r*1.25,-11+H*Math.pow(Math.max(0,k),1.15)*n,c[2]+z*r*0.8];};
+  for(let i=0;i<NR;i++)for(let j=0;j<NA;j++){const a=pt(i,j),b=pt(i+1,j),cc2=pt(i+1,j+1),d=pt(i,j+1),ang=j/NA*TAU;
+    const facing=Math.cos(ang)>0.1&&i<NR-2;const m=M(facing?OC.sand:OC.vegD,facing?OC.sandD:OC.veg,it.s,{w:facing?0:0.8});
+    mb.quad(a,d,cc2,b,m);}
+}
+function oSidewalks(mb,s0,s1){
+  const curb=M(OC.curb,null,s0,{w:0}),gut=M(OC.gutter,null,s0,{w:0});
+  for(let s=Math.floor(s0/2)*2;s<s1;s+=2){
+    const A=vframe(Math.max(s,s0)),B=vframe(Math.min(s+2,s1)),u0=Math.max(s,s0),u1=Math.min(s+2,s1);
+    for(const sd of[-1,1])vquad(mb,A(sd*4.16,0.035),B(sd*4.16,0.035),B(sd*5.56,0.035),A(sd*5.56,0.035),gut,A(sd*4.9,-1));
+    // city side: plain cement sidewalk
+    if(u0<ORLA.bEnd){const walk=M(Math.floor(s/2)%2?OC.walk:OC.walkD,null,s,{w:0});
+      vquad(mb,A(5.55,0.22),B(5.55,0.22),B(9.05,0.22),A(9.05,0.22),walk,A(7,-1));vquad(mb,A(5.55,-0.1),B(5.55,-0.1),B(5.55,0.22),A(5.55,0.22),curb,A(7,-1));}
+    // sea side: promenade in terracotta and ochre pavers (Natal style, not Rio's waves) with
+    // light stone borders.
+    vquad(mb,A(-5.55,-0.1),B(-5.55,-0.1),B(-5.55,0.25),A(-5.55,0.25),curb,A(-8,-1));
+    const ins=A(-9,-1),Ls=M(OC.stoneL,null,s,{w:0});
+    vquad(mb,A(-5.55,0.25),B(-5.55,0.25),B(-6.4,0.25),A(-6.4,0.25),Ls,ins);
+    vquad(mb,A(-14.2,0.25),B(-14.2,0.25),B(-15,0.25),A(-15,0.25),Ls,ins);
+    for(let h=0;h<2;h++){const ua=Math.max(s+h,u0),ub=Math.min(s+h+1,u1);if(ub<=ua)continue;const Pa=vframe(ua),Pb=vframe(ub);
+      vquad(mb,Pa(-6.4,0.25),Pb(-6.4,0.25),Pb(-14.2,0.25),Pa(-14.2,0.25),M(h?OC.paveA:OC.paveB,null,s,{w:0}),ins);}
+    vbox(mb,(w,y,u)=>vframe(u)(w,y,0),-15.3,-15,-1.6,0.7,u0,u1,M(OC.wallSea,null,s,{w:0}));
+    vbox(mb,(w,y,u)=>vframe(u)(w,y,0),-15.35,-14.95,0.7,0.8,u0,u1,M(OC.slab,null,s,{w:0}));
+  }
+}
+function buildOrla(mb,s0,s1){
+  if(!ORLA||s1<ORLA.a||s0>ORLA.b)return;
+  oSidewalks(mb,Math.max(s0,ORLA.a),Math.min(s1,ORLA.b));
+  for(const it of ORLA.items){
+    if(it.s<s0||it.s>=s1)continue;
+    const P=vframe(it.s);
+    switch(it.t){
+      case'bld':oBuilding(mb,it);break;
+      case'tower':oTower(mb,it);break;
+      case'palm':oPalm(mb,P(it.d,0.25),7.5+hash(it.seed,9)*3,it.s,it.seed);oTreePit(mb,P,Math.max(it.d,-14.25),0,0.25,0.65,it.s,it.seed);break;
+      case'lamp':oLamp(mb,it);break;
+      case'bench':oBench(mb,it);break;
+      case'kiosk':oKiosk(mb,it);break;
+      case'umbrella':{const b=WP(it.s,it.d);oUmbrella(mb,b,it.s,it.seed);oChair(mb,add(b,[0.9,0,0.4]),0.3,it.s,OC.umb[(it.seed>>3)%OC.umb.length]);oChair(mb,add(b,[-0.8,0,0.5]),-0.2,it.s,OC.frame);break;}
+      case'lifeguard':oLifeguard(mb,it);break;
+      case'oiti':oOiti(mb,it);break;
+      case'zebra':oZebra(mb,it);break;
+      case'dune':oDune(mb,it);break;
+    }
+  }
+}
 function genChunk(ci){
   const mb=new MB(),s0=ci*CH,s1=s0+CH,R=rng(ci*9973+17),tur=[];
   // terrain
@@ -389,17 +655,20 @@ function genChunk(ci){
   // vegetation on the right (caatinga/backcountry or coast)
   for(let k=0;k<64;k++){
     const s=s0+R()*CH,d=7+Math.pow(R(),1.6)*120,seed=ci*1000+k,b=WP(s,d),bio=biomeAt(s),r=R(),coast=R()>bio;
+    if(inOrla(s,d))continue; // [Argus app]
     if(coast){if(r<0.35)carnauba(mb,b,8+R()*3,s,seed);else if(r<0.55)caju(mb,b,3.5+R()*1.5,s,seed);else if(r<0.88)shrub(mb,b,1.1+R()*0.8,s,seed);else rock(mb,b,0.6+R()*0.8,s,seed);}
     else{if(r<0.25)ipe(mb,b,5+R()*2.5,s,seed);else if(r<0.55)mandacaru(mb,b,2.6+R()*2.2,s,seed);else if(r<0.88)shrub(mb,b,1.1+R()*0.8,s,seed);else xique(mb,b,0.8+R()*0.5,s,seed);}
   }
   // cliff plateau on the left (coast)
   for(let k=0;k<26;k++){
     const s=s0+R()*CH,d=-(8+R()*(cliffEdge(s)-12)),seed=ci*1000+200+k,b=WP(s,d),r=R();
+    if(inOrla(s,d))continue; // [Argus app]
     if(r<0.45)carnauba(mb,b,8+R()*3.5,s,seed);else if(r<0.65)caju(mb,b,3.5+R()*1.5,s,seed);else shrub(mb,b,1+R()*0.7,s,seed);
   }
   // grass and flowers along the road
   for(let k=0;k<260;k++){
     const side=R()<0.5?-1:1,s=s0+R()*CH,d=side*(5.7+Math.pow(R(),1.4)*20),b=WP(s,d),h=0.25+R()*0.35,az=R()*TAU;
+    if(inOrla(s,d))continue; // [Argus app]
     for(let j=0;j<3;j++){const a2=az+j*2.1,base1=add(b,[Math.cos(a2)*0.06,0,Math.sin(a2)*0.06]),base2=add(b,[-Math.cos(a2)*0.06,0,-Math.sin(a2)*0.06]),tip=add(b,[Math.cos(a2+1)*0.15,h,Math.sin(a2+1)*0.15]);
       mb.tri(base1,base2,tip,M(COL.grassD,COL.grassW,s,{mode:2,anc:b}));}
     if(k%3===0){const f=add(b,[0,h*0.7,0]);const fc=[COL.ipe,COL.pink,COL.flowerW][k%9===0?2:(k%2)];blob(mb,f,0.09,0.06,0.09,M(fc,null,s,{mode:1,anc:f}),k,0.2);}
@@ -407,12 +676,15 @@ function genChunk(ci){
   // wind turbines
   const nt=R()<0.8?2:1;for(let k=0;k<nt;k++){const s=s0+R()*CH,d=k===0?75+R()*130:110+R()*130;const b=WP(s,d);if(b[1]<SEA+1)continue;const h=36+R()*10;turbineTower(mb,b,h,s);tur.push({p:add(b,[0,h+0.4,-2.5]),r:R()*TAU,h});}
   // small house
-  if(R()<0.55){const s=s0+R()*CH,d=11+R()*6;house(mb,WP(s,d),Math.PI/2+(R()-0.5)*0.3,s,ci);}
+  if(R()<0.55){const s=s0+R()*CH,d=11+R()*6;if(!inOrla(s,d))house(mb,WP(s,d),Math.PI/2+(R()-0.5)*0.3,s,ci);}
   // lighthouse and jangada rafts
-  if(((ci%6)+6)%6===2){const s=s0+50;lighthouse(mb,WP(s,-cliffEdge(s)-14),s);}
+  if(((ci%6)+6)%6===2&&!inOrla(s0+50,-60)){const s=s0+50;lighthouse(mb,WP(s,-cliffEdge(s)-14),s);}
   for(let k=0;k<3;k++){const s=s0+R()*CH,d=-(125+R()*220);jangada(mb,[roadX(s)+d,SEA,-s],s,ci*10+k);}
+  buildOrla(mb,s0,s1); // [Argus app]
   const g=mb.upload();return{g,tur};
 }
+// [Argus app] drops every chunk and generates the visible ones again (set piece changes).
+function rebuildChunks(){for(const[,c]of chunks){gl.deleteBuffer(c.g.buf);gl.deleteVertexArray(c.g.vao);}chunks.clear();ensureChunks(99);}
 function ensureChunks(budget){
   const c0=Math.floor((st.dist-80)/CH),c1=Math.floor((st.dist+520)/CH);
   for(const[k,c]of chunks)if(k<c0){gl.deleteBuffer(c.g.buf);gl.deleteVertexArray(c.g.vao);chunks.delete(k);}
@@ -740,7 +1012,9 @@ function fillLeg(P,p,s){
     const sole=add(cb.p,add(mul(cb.right,-0.36),mul(cb.fwd,-0.02))),gA=toL(sub(add(sole,mul(cb.up,0.085)),b.p));
     const gF=norm(toL(cb.fwd)),gU=norm(toL(cb.up)),lift=Math.sin(Math.PI*g)*0.09;
     ankle=add(lerp3(ankle,gA,g),mul(gU,lift));
-    const nf=norm(lerp3(ff,gF,g)),nu=norm(lerp3(fu,gU,g));
+    // [Argus app] re-orthogonalised: a lerped up vector is not perpendicular to the lerped
+    // forward one, which sheared the shoe while stepping down or back onto the pedal
+    const nf=norm(lerp3(ff,gF,g)),nu0=lerp3(fu,gU,g),nu=norm(sub(nu0,mul(nf,dot(nu0,nf))));
     spd=add(ankle,add(mul(nf,0.125),mul(nu,-0.09)));ff=nf;fu=nu;
   }
   const knee=ik3(hip,ankle,0.44,0.425,norm([1,0.05,0.12*s]));
@@ -756,7 +1030,9 @@ function fillLeg(P,p,s){
       R-=gss(t,0.5,0.35)*0.006*Math.pow(Math.max(0,ct),4);R+=gss(sA-L1,0,0.025)*0.01*Math.pow(Math.max(0,ct),4);return R;}];});
   return{spd,ff,fu,knee,ankle,g};
 }
-function fillShoe(p,f,s){fillPart(p,u=>{const x=lerp(-0.19,0.095,u),h=curveP(SHOE_H,u),w=curveP(SHOE_W,u),c=add(f.spd,add(mul(f.ff,x),mul(f.fu,-0.013+h/2)));c[2]=lerp(0.128*s,c[2],f.g||0);return[c,f.fu,f.g?norm(cross(f.ff,f.fu)):[0,0,1],th=>sell(h/2,w,th,3)];});}
+// [Argus app] the shoe follows its own frame at every blend of the stopped pose (it used to be
+// squashed toward the pedal plane and switch side vectors, deforming it mid-transition)
+function fillShoe(p,f,s){const side=norm(cross(f.ff,f.fu));fillPart(p,u=>{const x=lerp(-0.19,0.095,u),h=curveP(SHOE_H,u),w=curveP(SHOE_W,u),c=add(f.spd,add(mul(f.ff,x),mul(f.fu,-0.013+h/2)));return[c,f.fu,side,th=>sell(h/2,w,th,3)];});}
 function fillArm(P,p,s){
   const sh=add(P.tp(0.79),add(mul(P.Fb,0.02),[0,0,0.158*s])),wr=lerp3([0.63,0.985,0.2*s],[0.585,0.85,0.2*s],P.sp);
   const el=ik3(sh,wr,0.31,0.25,norm([lerp(-0.35,-0.25,P.sp),-1,lerp(0.6,0.72,P.sp)*s])),top=add(sh,[0,0.004,-0.04*s]),end=add(wr,mul(norm(sub(wr,el)),0.015));
@@ -834,7 +1110,7 @@ function updateCamera(dt){
   const gy=groundY(-camPos[2],camPos[0]-roadX(-camPos[2]))+0.6;if(camPos[1]<gy)camPos[1]=gy;
   const shake=0;const pos=add(camPos,[Math.sin(T*23)*shake,Math.sin(T*31)*shake,0]);
   camNow=pos;const tg=camTgt;camPos=sub(camPos,P0);camTgt=sub(camTgt,P0);
-  const proj=M4.persp(52*Math.PI/180,cw/ch,0.1,2500);VP=M4.mul(proj,M4.look(pos,tg,[0,1,0]));
+  const proj=M4.persp(52*Math.PI/180,cw/ch,0.25,2500) /* [Argus app] near 0.25: more depth precision for distant facades */;VP=M4.mul(proj,M4.look(pos,tg,[0,1,0]));
 }
 function project(p){const r=M4.ap(VP,p);if(r[3]<=0)return null;return[(r[0]*0.5+0.5)*cw,(1-(r[1]*0.5+0.5))*ch];}
 
@@ -1119,9 +1395,12 @@ const api={
   resetRide(){origin=st.dist;originLocked=true;st.v=0;EXT.power=0;EXT.cadence=0;EXT.speed=0;EXT.dist=0;EXT.distT=performance.now()/1000;},
   // [Argus app] stopped immediately (no braking), e.g. when the app opens without a session
   halt(){st.v=0;st.P=0;st.cad=0;st.sprint=0;st.sprV=0;st.standOn=true;st.stand=1;st.stV=0;st.crank=CRANK_READY;EXT.power=0;EXT.cadence=0;EXT.speed=0;},
-  setRace(race){setCourse(race?.profile);setGates(race||null);},
+  // [Argus app] a race also builds the beachfront along its course. setCourse rebuilds the
+  // chunks when there is (or was) a course; otherwise they are rebuilt here so it shows at once.
+  // With `gates: false` only the beachfront is built (no gates or boards), e.g. for the zone challenge.
+  setRace(race){const prev=ORLA,hadC=!!course;ORLA=race&&Number.isFinite(race.finish)?planOrla(race):null;setCourse(race?.profile);setGates(race&&race.gates!==false?race:null);if(!hadC&&!course&&(prev||ORLA))rebuildChunks();},
   setGhost(provider,label){GH.provider=typeof provider==='function'?provider:null;GH.label=label||null;if(!GH.provider)GH.visible=false;},
-  clearRace(){setCourse(null);setGates(null);GH.provider=null;GH.label=null;GH.visible=false;},
+  clearRace(){const prev=ORLA,hadC=!!course;ORLA=null;setCourse(null);if(prev&&!hadC)rebuildChunks();setGates(null);GH.provider=null;GH.label=null;GH.visible=false;},
   setFtp(w){if(Number.isFinite(+w)&&+w>0)FTP=+w;},
   setPixelRatio(r){if(Number.isFinite(+r)&&+r>0){OPT.maxPixelRatio=+r;resize();}},
   // [Argus app] supersampling: resolution = devicePixelRatio × scale (capped by maxPixelRatio)

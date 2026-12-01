@@ -1352,6 +1352,24 @@ body.ev-event-mode .modal-overlay:not(#eventLeaderboardModal):not(#raceHistoryMo
     color: var(--ev-ghost);
 }
 
+/* Record holder under the "VS RECORDE" head: full box width, ellipsis if still too long. */
+.ev-live-rec-name {
+    margin-top: -6px;
+    padding: 0 14px;
+    font-family: var(--ev-font-display);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 1.5px;
+    color: var(--ev-ghost);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ev-live-rec-name.hidden {
+    display: none;
+}
+
 .ev-live-gap-body {
     display: flex;
     align-items: baseline;

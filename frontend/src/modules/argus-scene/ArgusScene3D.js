@@ -222,6 +222,18 @@ export class ArgusScene3D {
         }
     }
 
+    /**
+     * Beachfront scenery without race furniture (event hub, zone challenge, results): no gates,
+     * boards or ghost, flat road. Covers `lengthM` metres from the current start line.
+     */
+    setBeachfront(lengthM = 1500) {
+        if (!this.scene) return;
+        this.scene.setRace({ start: 0, finish: lengthM, gates: false });
+        this.scene.setGhost(null);
+        this.hasGates = false;
+        this.hasGhost = false;
+    }
+
     clearRace() {
         if (this.scene) this.scene.clearRace();
         this.hasGates = false;

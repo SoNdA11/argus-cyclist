@@ -1613,7 +1613,7 @@ async function setEventScene(on, race = null) {
             if (!eventSceneActive) return; // ended while loading
             refreshScene3DFtp();
             scene3d.resetRide();           // the rider waits on the start line
-            if (race) scene3d.setRace(race); else scene3d.clearRace();
+            if (race) scene3d.setRace(race); else scene3d.setBeachfront(); // same beachfront, no gates
             scene3d.setActive(true);
         } catch { /* the HUD still works without the 3D scene */ }
     } else if (window.scene3d) {
