@@ -1012,7 +1012,9 @@ function fillLeg(P,p,s){
     const sole=add(cb.p,add(mul(cb.right,-0.36),mul(cb.fwd,-0.02))),gA=toL(sub(add(sole,mul(cb.up,0.085)),b.p));
     const gF=norm(toL(cb.fwd)),gU=norm(toL(cb.up)),lift=Math.sin(Math.PI*g)*0.09;
     ankle=add(lerp3(ankle,gA,g),mul(gU,lift));
-    const nf=norm(lerp3(ff,gF,g)),nu=norm(lerp3(fu,gU,g));
+    // [Argus app] re-orthogonalised: a lerped up vector is not perpendicular to the lerped
+    // forward one, which sheared the shoe while stepping down or back onto the pedal
+    const nf=norm(lerp3(ff,gF,g)),nu0=lerp3(fu,gU,g),nu=norm(sub(nu0,mul(nf,dot(nu0,nf))));
     spd=add(ankle,add(mul(nf,0.125),mul(nu,-0.09)));ff=nf;fu=nu;
   }
   const knee=ik3(hip,ankle,0.44,0.425,norm([1,0.05,0.12*s]));
@@ -1028,7 +1030,9 @@ function fillLeg(P,p,s){
       R-=gss(t,0.5,0.35)*0.006*Math.pow(Math.max(0,ct),4);R+=gss(sA-L1,0,0.025)*0.01*Math.pow(Math.max(0,ct),4);return R;}];});
   return{spd,ff,fu,knee,ankle,g};
 }
-function fillShoe(p,f,s){fillPart(p,u=>{const x=lerp(-0.19,0.095,u),h=curveP(SHOE_H,u),w=curveP(SHOE_W,u),c=add(f.spd,add(mul(f.ff,x),mul(f.fu,-0.013+h/2)));c[2]=lerp(0.128*s,c[2],f.g||0);return[c,f.fu,f.g?norm(cross(f.ff,f.fu)):[0,0,1],th=>sell(h/2,w,th,3)];});}
+// [Argus app] the shoe follows its own frame at every blend of the stopped pose (it used to be
+// squashed toward the pedal plane and switch side vectors, deforming it mid-transition)
+function fillShoe(p,f,s){const side=norm(cross(f.ff,f.fu));fillPart(p,u=>{const x=lerp(-0.19,0.095,u),h=curveP(SHOE_H,u),w=curveP(SHOE_W,u),c=add(f.spd,add(mul(f.ff,x),mul(f.fu,-0.013+h/2)));return[c,f.fu,side,th=>sell(h/2,w,th,3)];});}
 function fillArm(P,p,s){
   const sh=add(P.tp(0.79),add(mul(P.Fb,0.02),[0,0,0.158*s])),wr=lerp3([0.63,0.985,0.2*s],[0.585,0.85,0.2*s],P.sp);
   const el=ik3(sh,wr,0.31,0.25,norm([lerp(-0.35,-0.25,P.sp),-1,lerp(0.6,0.72,P.sp)*s])),top=add(sh,[0,0.004,-0.04*s]),end=add(wr,mul(norm(sub(wr,el)),0.015));
