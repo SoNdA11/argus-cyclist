@@ -41,7 +41,7 @@ The whole software follows one visual standard, taken from the sports-broadcast 
 * **Follows your ride:** speed and pedalling come from the trainer; the rider sprints when power goes well above FTP.
 * **Cameras:** chase, drone and cinematic views (press **C** to cycle).
 * **Graphics quality:** low, medium and high presets (1×, 1.5× and 2× render resolution) to fit the computer.
-* **Race furniture:** in event races the road follows the course elevation profile, start and finish gates are placed on the course, distance-to-go boards appear every 50 m and the record ghost rides next to you.
+* **Race furniture:** in event races the road follows the course elevation profile, start and finish gates are placed on the course, distance-to-go boards appear every 50 m and the record ghost rides next to you. The race course becomes a beachfront avenue (Ponta Negra style): promenade, coconut palms, straw-roofed kiosks and umbrellas on the sea side, low buildings with towers behind on the city side, and a large dune at the end of the beach. The zone challenge and the event hub show the same beachfront without gates; Free Ride keeps the open coastal world.
 
 ## Event Mode (fairs and open days)
 
