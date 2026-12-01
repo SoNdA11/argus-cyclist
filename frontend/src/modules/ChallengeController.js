@@ -232,6 +232,7 @@ export class ChallengeController {
 
         // Result screen: same athlete again, next athlete (clean start list) or the ranking.
         document.getElementById('btnChallengeResultRetry')?.addEventListener('click', () => this.retryLastChallenge());
+        document.getElementById('btnChallengeResultOther')?.addEventListener('click', () => this.anotherChallenge());
         document.getElementById('btnChallengeResultClose')?.addEventListener('click', () => this.nextAthlete());
         document.getElementById('btnChallengeResultLeaderboard')?.addEventListener('click', () => {
             this.closeModal(this.els.resultModal);
@@ -1408,6 +1409,14 @@ export class ChallengeController {
         this.openEventHub();
         this.showHubMessage('');
         name?.focus();
+    }
+
+    /** Result → start list keeping the athlete's name, category and weight, to pick another challenge. */
+    anotherChallenge() {
+        this.closeModal(this.els.resultModal);
+        this.openEventHub();
+        this.showHubMessage('');
+        document.querySelector(`#eventHubPage .ev-start-row[data-mode="${this.selectedMode}"]`)?.focus();
     }
 
     /** Result → same athlete, same challenge (the start list still holds their data). */
