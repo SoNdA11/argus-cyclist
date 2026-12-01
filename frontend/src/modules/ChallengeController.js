@@ -18,7 +18,7 @@ import { telemetryBus } from './TelemetryEventBus.js';
 
 // Rider names are free text typed at the event hub; never inject them as raw HTML.
 import { GhostTrack, formatGap } from './GhostTrack.js';
-import { formatClock, zoneForPct } from './EventBroadcastHud.js';
+import { formatClock, zoneForPct, shortRiderName } from './EventBroadcastHud.js';
 
 // Zone challenge: reference FTP = ZONE_WKG x rider weight (typical recreational adult).
 const ZONE_WKG = 2.5;
@@ -827,7 +827,7 @@ export class ChallengeController {
             finish: c.distance,
             profile: c.profile,
             ghost: c.ghost,
-            ghostLabel: c.record ? `RECORDE · ${c.record.name} · ${formatRaceTime(c.record.score)}` : null,
+            ghostLabel: c.record ? `RECORDE · ${shortRiderName(c.record.name, 18)} · ${formatRaceTime(c.record.score)}` : null,
             clock: () => this.raceClock(c)
         };
     }

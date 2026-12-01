@@ -23,6 +23,18 @@ const METRICS = {
     timeTrial: [['power', 'POTÊNCIA', 'W'], ['pct', '% DO FTP', '%'], ['cadence', 'CADÊNCIA', 'rpm']]
 };
 
+/**
+ * Short display name for tight HUD spots: kept as typed up to `max` characters, otherwise
+ * first name + initial of the last name ("Paulo Sérgio Medeiros" -> "Paulo M."); a single
+ * very long word is left for CSS to cut with an ellipsis.
+ */
+export function shortRiderName(name, max = 14) {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (clean.length <= max) return clean;
+    const parts = clean.split(' ');
+    return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : clean;
+}
+
 // Profile drawing area inside the 440x64 SVG.
 const PROFILE = { x0: 6, x1: 434, yTop: 8, yBase: 58, floor: 60 };
 
@@ -88,9 +100,12 @@ export class EventBroadcastHud {
         this.hideFinish();
 
         const rec = opts.record;
-        const recText = rec ? `${rec.name.toUpperCase()} ${formatClock(rec.score)}` : 'SEM RECORDE';
-        this.text('gapRecord', recText);
-        this.text('ghostLegendText', rec ? `Ghost · ${rec.name} ${formatClock(rec.score)} s` : 'Sem ghost: você abre o ranking');
+        // Record time next to the label; the holder's name on the line below, shortened when
+        // long ("Paulo Sérgio Medeiros" -> "PAULO M.") and cut with an ellipsis by CSS past that.
+        this.text('gapRecordTime', rec ? formatClock(rec.score) : 'SEM RECORDE');
+        this.text('gapRecordName', rec ? shortRiderName(rec.name, 22).toUpperCase() : '');
+        this.el('gapRecordName')?.classList.toggle('hidden', !rec);
+        this.text('ghostLegendText', rec ? `Ghost · ${shortRiderName(rec.name, 18)} ${formatClock(rec.score)} s` : 'Sem ghost: você abre o ranking');
         this.el('trackGhost')?.classList.toggle('hidden', !rec);
         this.el('profileGhost')?.classList.toggle('hidden', !rec);
         this.setGap(null);
