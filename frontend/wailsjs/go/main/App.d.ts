@@ -170,6 +170,8 @@ export function SetDirectGrade(arg1:number):Promise<void>;
 
 export function SetEventCourse(arg1:string):Promise<main.EventCourseInfo>;
 
+export function SetEventFlatCourse():Promise<number>;
+
 export function SetEventRiderWeight(arg1:number):Promise<void>;
 
 export function SetFairMode(arg1:boolean):Promise<boolean>;

@@ -861,6 +861,15 @@ export class ChallengeController {
 
         if (!await this.prepareChallengeEnvironment('timeTrial')) return;
 
+        // A flat loop keeps the trainer at 0%: otherwise the previous route (e.g. the
+        // climb course, ending at 6%) stays active and stiffens the trainer mid-challenge.
+        try {
+            await window.go.main.App.SetEventFlatCourse();
+        } catch (e) {
+            this.showHubMessage(`Não foi possível preparar o desafio: ${e}`);
+            return;
+        }
+
         // Fair for every visitor: nobody knows their FTP at the fair, so the reference is
         // estimated from the weight measured on the scale (not the logged-in profile's FTP).
         const ftp = Math.round(ZONE_WKG * weight);
