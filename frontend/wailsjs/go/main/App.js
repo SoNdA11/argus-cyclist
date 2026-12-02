@@ -334,6 +334,10 @@ export function SetEventCourse(arg1) {
   return window['go']['main']['App']['SetEventCourse'](arg1);
 }
 
+export function SetEventFlatCourse() {
+  return window['go']['main']['App']['SetEventFlatCourse']();
+}
+
 export function SetEventRiderWeight(arg1) {
   return window['go']['main']['App']['SetEventRiderWeight'](arg1);
 }

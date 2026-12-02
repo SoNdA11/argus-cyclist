@@ -148,3 +148,20 @@ func TestEventRiderWeightSurvivesProfileReloadUntilSessionEnds(t *testing.T) {
 			app.eventRiderWeight, app.physicsEngine.UserWeight, profileWeight)
 	}
 }
+
+func TestSetEventFlatCourseReplacesClimb(t *testing.T) {
+	t.Chdir(t.TempDir())
+	app := NewApp()
+	if _, err := app.SetEventCourse("climb150"); err != nil {
+		t.Fatal(err)
+	}
+	length := app.SetEventFlatCourse()
+	if math.Abs(length-eventFlatCourseLength) > 1e-9 || app.gpxService.GetTotalDistance() != length {
+		t.Fatalf("flat course length %.1f, active route %.1f", length, app.gpxService.GetTotalDistance())
+	}
+	for _, p := range app.gpxService.GetAllPoints() {
+		if p.Grade != 0 {
+			t.Fatalf("grade %.2f%% at %.0f m, want a flat course", p.Grade, p.Distance)
+		}
+	}
+}

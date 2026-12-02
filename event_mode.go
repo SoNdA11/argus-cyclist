@@ -46,9 +46,11 @@ var eventCourses = map[string]eventCourse{
 
 const (
 	eventCourseRunout = 300.0
-	minEventWeight    = 35.0
-	maxEventWeight    = 150.0
-	maxGhostSamples   = 2000
+	// eventFlatCourseLength is the flat loop of the Zone Challenge; the rider laps it.
+	eventFlatCourseLength = 1000.0
+	minEventWeight        = 35.0
+	maxEventWeight        = 150.0
+	maxGhostSamples       = 2000
 )
 
 // EventCourseInfo is returned to the frontend when a race course is loaded.
@@ -75,6 +77,17 @@ func (a *App) SetEventCourse(mode string) (EventCourseInfo, error) {
 	a.currentRouteName = "Event: " + mode
 	a.currentDirectGrade = 0
 	return EventCourseInfo{Mode: mode, Distance: course.Distance, Length: points[len(points)-1].Distance}, nil
+}
+
+// SetEventFlatCourse loads a flat loop as the active route for the Zone Challenge.
+// Without it the previous route (e.g. the climb course, which ends at 6%) stays
+// active and keeps driving the trainer's resistance during the challenge.
+func (a *App) SetEventFlatCourse() float64 {
+	points := gpx.BuildCourse(eventFlatCourseLength, 0, []float64{0})
+	a.gpxService.SetPoints(points)
+	a.currentRouteName = "Event: timeTrial"
+	a.currentDirectGrade = 0
+	return points[len(points)-1].Distance
 }
 
 // SetEventRiderWeight applies the visitor's weight to the physics for the next race.
