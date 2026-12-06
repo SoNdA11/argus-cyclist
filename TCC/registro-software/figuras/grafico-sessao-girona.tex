@@ -1,0 +1,41 @@
+% =====================================================================
+%  Girona session (27/04/2026): power and heart rate over active time.
+%  Data: figuras/girona-sessao.csv (15 s blocks extracted from the FIT
+%  file by scripts/fit2csv). The x axis uses the row index (0.25 min per
+%  row), which approximates the active-time series used by the metrics.
+%  Shaded areas: the first 10 min discarded by the decoupling metric and
+%  the second half (35-60 min) compared against the first.
+% =====================================================================
+\begin{tikzpicture}
+\pgfplotsset{
+  girona/.style={
+    width=0.97\textwidth, height=4.6cm, axis on top, xmin=0, xmax=60,
+    xtick={0,10,20,30,35,40,50,60},
+    label style={font=\footnotesize}, tick label style={font=\footnotesize},
+    grid=major, grid style={gray!15},
+    restrict expr to domain={\coordindex}{0:240},
+  },
+}
+\begin{axis}[girona, name=pot, ymin=0, ymax=260, ylabel={Potência (W)},
+    xticklabels={}]
+  \fill[black!7] (axis cs:0,0) rectangle (axis cs:10,260);
+  \fill[blueargus!8] (axis cs:35,0) rectangle (axis cs:60,260);
+  \addplot[color=orangeargus!90!black, thick] table[x expr=\coordindex*0.25, y=power_w, col sep=comma]
+    {figuras/girona-sessao.csv};
+  \draw[black!60, dashed, thick] (axis cs:0,96) -- (axis cs:60,96)
+    node[pos=0.3, below, font=\scriptsize, fill=white, inner sep=1pt] {média 96 W};
+  \draw[black!80, thick] (axis cs:0,106) -- (axis cs:60,106)
+    node[pos=0.94, above, font=\scriptsize, fill=white, inner sep=1pt] {NP 106 W};
+  \node[font=\scriptsize, text=black!60, anchor=north] at (axis cs:5,252) {descartado};
+  \node[font=\scriptsize, text=blueargus, anchor=north] at (axis cs:47.5,252) {segunda metade};
+\end{axis}
+\begin{axis}[girona, at={(pot.south west)}, anchor=north west, yshift=-0.25cm,
+    ymin=60, ymax=180, ylabel={FC (bpm)}, xlabel={Tempo ativo (min)}]
+  \fill[black!7] (axis cs:0,60) rectangle (axis cs:10,180);
+  \fill[blueargus!8] (axis cs:35,60) rectangle (axis cs:60,180);
+  \addplot[color=redargus, thick] table[x expr=\coordindex*0.25, y=hr_bpm, col sep=comma]
+    {figuras/girona-sessao.csv};
+  \draw[black!60, dashed, thick] (axis cs:0,139) -- (axis cs:60,139)
+    node[pos=0.3, below, font=\scriptsize, fill=white, inner sep=1pt] {média 139 bpm};
+\end{axis}
+\end{tikzpicture}

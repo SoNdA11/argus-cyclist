@@ -1,0 +1,29 @@
+% =====================================================================
+%  Virtual cycling loop: rider, sensors, software and smart trainer.
+%  Adapted from slide 3 of the defense presentation.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2.4mm]},
+    part/.style={circle, draw, line width=1pt, minimum size=2.35cm,
+      align=center, font=\small, inner sep=1pt},
+    lbl/.style={font=\footnotesize, align=center},
+    flow/.style={->, line width=1pt, dashed},
+]
+    \node[part, draw=redargus, fill=redargus!7] (ciclista) at (0, 2.5)
+      {\textbf{Ciclista}\\pedala};
+    \node[part, draw=orangeargus!90!black, fill=orangeargus!9] (sensores) at (4.1, 0)
+      {\textbf{Sensores}\\Bluetooth LE};
+    \node[part, draw=greenargus!75!black, fill=greenargus!8] (software) at (0, -2.5)
+      {\textbf{Software}\\Argus Cyclist};
+    \node[part, draw=blueargus, fill=blueargus!7] (rolo) at (-4.1, 0)
+      {\textbf{Rolo}\\inteligente};
+
+    \draw[flow, redargus] (ciclista) to[bend left=22]
+      node[lbl, above right=0pt and 2pt] {potência, cadência\\e frequência cardíaca} (sensores);
+    \draw[flow, orangeargus!90!black] (sensores) to[bend left=22]
+      node[lbl, below right=0pt and 2pt] {telemetria} (software);
+    \draw[flow, greenargus!75!black] (software) to[bend left=22]
+      node[lbl, below left=0pt and 2pt] {inclinação $\rightarrow$\\resistência} (rolo);
+    \draw[flow, blueargus] (rolo) to[bend left=22]
+      node[lbl, above left=0pt and 2pt] {sensação\\de subida} (ciclista);
+\end{tikzpicture}

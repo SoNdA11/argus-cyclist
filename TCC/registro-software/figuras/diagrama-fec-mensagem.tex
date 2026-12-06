@@ -1,0 +1,44 @@
+% =====================================================================
+%  Layout of a 13-byte FE-C message sent over BLE, with page 51
+%  (track resistance) as the example payload.
+% =====================================================================
+\begin{tikzpicture}[
+    cell/.style={rectangle, draw=black!45, line width=0.6pt, minimum height=0.95cm,
+      font=\scriptsize\ttfamily, align=center, inner sep=1pt},
+    idx/.style={font=\tiny, text=black!55},
+    lbl/.style={font=\scriptsize, align=center, text=black!70},
+]
+    \def\w{1.2}
+    % Header (bytes 0-4)
+    \foreach \i/\v/\c in {0/0xA4/black!8, 1/0x09/black!8, 2/0x4F/black!8, 3/0x05/black!8, 4/{51}/blueargus!15} {
+      \node[cell, minimum width=\w cm, fill=\c] (b\i) at (\i*\w, 0) {\v};
+      \node[idx, above=1pt] at (b\i.north) {\i};
+    }
+    % Payload (bytes 5-11): page 51 example
+    \foreach \i/\v in {5/0xFF, 6/0xFF, 7/0xFF, 8/0xFF} {
+      \node[cell, minimum width=\w cm, fill=greenargus!8] (b\i) at (\i*\w, 0) {\v};
+      \node[idx, above=1pt] at (b\i.north) {\i};
+    }
+    \node[cell, minimum width=2*\w cm, fill=greenargus!18] (b9) at (9.5*\w, 0) {inclinação\\(2 bytes, LE)};
+    \node[idx, above=1pt] at (b9.north) {9--10};
+    \node[cell, minimum width=\w cm, fill=greenargus!18] (b11) at (11*\w, 0) {$C_{rr}$};
+    \node[idx, above=1pt] at (b11.north) {11};
+    % Checksum (byte 12)
+    \node[cell, minimum width=\w cm, fill=orangeargus!15] (b12) at (12*\w, 0) {XOR};
+    \node[idx, above=1pt] at (b12.north) {12};
+
+    % Group labels
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, black!45]
+      ([yshift=-3pt]b0.south west) -- ([yshift=-3pt]b3.south east)
+      node[midway, below=7pt, lbl] {sincronismo, comprimento,\\identificador e canal};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, black!45]
+      ([yshift=-3pt]b4.south west) -- ([yshift=-3pt]b4.south east)
+      node[midway, below=7pt, lbl] {página};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, black!45]
+      ([yshift=-3pt]b5.south west) -- ([yshift=-3pt]b11.south east)
+      node[midway, below=7pt, lbl] {carga útil de 7 bytes (página 51: quatro bytes reservados,\\
+        inclinação $=(g + 200)/0{,}01$ e $C_{rr} = 0{,}004/0{,}00005$)};
+    \draw[decorate, decoration={brace, amplitude=5pt, mirror}, black!45]
+      ([yshift=-3pt]b12.south west) -- ([yshift=-3pt]b12.south east)
+      node[midway, below=7pt, lbl] {soma de\\verificação};
+\end{tikzpicture}

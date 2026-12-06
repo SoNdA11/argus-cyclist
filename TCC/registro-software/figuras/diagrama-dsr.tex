@@ -1,0 +1,50 @@
+% =====================================================================
+%  Design Science Research process (Peffers et al., 2007) applied to
+%  this work, with the chapter where each step appears.
+%  Adapted from slide 8 of the defense presentation.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2.4mm]},
+    stp/.style={rectangle, rounded corners=4pt, draw, line width=0.9pt,
+      minimum width=4.6cm, minimum height=1.75cm, text width=4.3cm,
+      align=flush center, font=\footnotesize},
+    num/.style={circle, fill, text=white, font=\footnotesize\bfseries,
+      minimum size=0.55cm, inner sep=0pt},
+    where/.style={font=\scriptsize, text=black!60},
+    flow/.style={->, line width=1.1pt},
+]
+    \node[stp, draw=purple!70!black, fill=purple!6] (p1) at (0, 3.1)
+      {\textbf{Identificação do problema}\\[1pt]fragmentação entre percurso,\\simulação e análise\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:introducao} e~\ref{cap:estado-arte}}};
+    \node[stp, draw=purple!70!black, fill=purple!6] (p2) at (5.4, 3.1)
+      {\textbf{Objetivos da solução}\\[1pt]objetivo geral, objetivos\\específicos e escopo\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:introducao} e~\ref{cap:metodologia}}};
+    \node[stp, draw=blueargus, fill=blueargus!6] (p3) at (10.8, 3.1)
+      {\textbf{Projeto e desenvolvimento}\\[1pt]arquitetura, implementação\\e ciclos iterativos\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:arquitetura} e~\ref{cap:implementacao}}};
+    \node[stp, draw=greenargus!70!black, fill=greenargus!7] (p4) at (10.8, 0)
+      {\textbf{Demonstração}\\[1pt]reconhecimento, exploração\\e treino com rolo real\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:resultados}}};
+    \node[stp, draw=greenargus!70!black, fill=greenargus!7] (p5) at (5.4, 0)
+      {\textbf{Avaliação}\\[1pt]estudo piloto, testes técnicos\\e verificação do FIT\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:resultados}}};
+    \node[stp, draw=orangeargus!90!black, fill=orangeargus!8] (p6) at (0, 0)
+      {\textbf{Comunicação}\\[1pt]monografia, repositório\\aberto e registro no INPI\\[2pt]
+       {\scriptsize\color{black!60}Cap.~\ref{cap:conclusao} e Apêndice~\ref{ap:registro-inpi}}};
+
+    \foreach \n/\c [count=\i] in {p1/purple!70!black, p2/purple!70!black, p3/blueargus,
+                                  p4/greenargus!70!black, p5/greenargus!70!black, p6/orangeargus!90!black}
+      \node[num, fill=\c] at (\n.north west) {\i};
+
+    \draw[flow, black!55] (p1) -- (p2);
+    \draw[flow, black!55] (p2) -- (p3);
+    \draw[flow, black!55] (p3) -- (p4);
+    \draw[flow, black!55] (p4) -- (p5);
+    \draw[flow, black!55] (p5) -- (p6);
+
+    % Iteration: evaluation feeds back into design and development
+    \draw[flow, dashed, orangeargus!90!black] (p5.north) -- (5.4, 1.45) -- (9.9, 1.45)
+      node[pos=0.42, above=1pt, font=\scriptsize, text=black!70]
+      {refinamento a partir da avaliação}
+      -- (9.9,0 |- p3.south);
+\end{tikzpicture}

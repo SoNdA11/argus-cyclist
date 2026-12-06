@@ -1,0 +1,72 @@
+% =====================================================================
+%  Component topology and runtime flows of the desktop application.
+%  Adapted from slide 9 of the defense presentation (model generated
+%  with Archify from the source code). Edges use orthogonal routing so
+%  that no arrow crosses a box.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2mm]},
+    comp/.style={rectangle, rounded corners=3pt, draw, line width=0.9pt,
+      minimum width=3.8cm, minimum height=1.3cm, align=flush center,
+      font=\footnotesize, text width=3.6cm},
+    front/.style={comp, draw=blueargus, fill=blueargus!7},
+    back/.style={comp, draw=greenargus!70!black, fill=greenargus!7},
+    db/.style={comp, draw=purple!70!black, fill=purple!7},
+    cloud/.style={comp, draw=orangeargus!90!black, fill=orangeargus!9},
+    ext/.style={comp, draw=black!45, fill=black!5},
+    link/.style={->, line width=0.7pt, black!55},
+    tag/.style={font=\scriptsize, text=black!70, fill=white, inner sep=1.5pt},
+    over/.style={font=\scriptsize, text=black!70, inner sep=1.5pt},
+]
+    \def\dx{6.0}
+    \def\dy{2.4}
+    % Column 0: user-facing side
+    \node[cloud] (maps)   at (0, 0)          {\textbf{Mapas e relevo}\\{\scriptsize \textit{tiles} e elevação remotos}};
+    \node[front] (ui)     at (0, -\dy)       {\textbf{Interface do ciclista}\\{\scriptsize HUD, mapa e gráficos}};
+    \node[front] (droid)  at (0, -2*\dy)     {\textbf{App Android}\\{\scriptsize Capacitor e BLE nativo}};
+    % Column 1
+    \node[back] (wails)   at (\dx, -\dy)     {\textbf{Runtime Wails}\\{\scriptsize ponte JavaScript--Go}};
+    \node[back] (fit)     at (\dx, -2*\dy)   {\textbf{Exportação FIT}\\{\scriptsize métricas, zonas e arquivo}};
+    \node[db] (global)    at (\dx, -3*\dy)   {\textbf{Bancos globais}\\{\scriptsize contas e \textit{ranking}}};
+    % Column 2
+    \node[ext] (apis)     at (2*\dx, 0)      {\textbf{Integrações externas}\\{\scriptsize Strava, Intervals.icu e Ollama}};
+    \node[back] (app)     at (2*\dx, -\dy)   {\textbf{Orquestrador}\\{\scriptsize \texttt{app.go}: sessão e perfis}};
+    \node[back] (store)   at (2*\dx, -2*\dy) {\textbf{Fachada de armazenamento}\\{\scriptsize repositórios GORM}};
+    \node[db] (user)      at (2*\dx, -3*\dy) {\textbf{Banco por perfil}\\{\scriptsize SQLite com atividades}};
+    % Column 3: hardware side
+    \node[back] (phys)    at (3*\dx, 0)      {\textbf{Motor físico}\\{\scriptsize cálculo da velocidade}};
+    \node[back] (loop)    at (3*\dx, -\dy)   {\textbf{Laço da sessão}\\{\scriptsize uma iteração por amostra}};
+    \node[back] (ble)     at (3*\dx, -2*\dy) {\textbf{Serviço BLE}\\{\scriptsize FTMS, FE-C e FC}};
+    \node[ext] (hw)       at (3*\dx, -3*\dy) {\textbf{Rolo e sensores}\\{\scriptsize potência, cadência e FC}};
+
+    % Interface side
+    \draw[link] (ui) -- node[tag] {\textit{tiles} e relevo} (maps);
+    \draw[link] (droid) -- node[tag] {mesma interface} (ui);
+    \draw[link] ([yshift=0.28cm]ui.east) -- node[over, above] {comandos} ([yshift=0.28cm]wails.west);
+    \draw[link] ([yshift=-0.28cm]wails.west) -- node[over, below] {eventos} ([yshift=-0.28cm]ui.east);
+    \draw[link] ([yshift=0.28cm]wails.east) -- node[over, above] {chamadas Go} ([yshift=0.28cm]app.west);
+
+    % Orchestrator
+    \draw[link] (app) -- node[tag] {APIs externas} (apis);
+    \draw[link] (app) -- node[tag] {perfil e atividades} (store);
+    \draw[link] ([yshift=-0.3cm]app.west) -- (1.5*\dx, -\dy-0.3) |- node[tag, pos=0.3] {finaliza} (fit.east);
+    \draw[link] ([yshift=0.28cm]app.east) -- node[over, above] {sessão} ([yshift=0.28cm]loop.west);
+
+    % Storage
+    \draw[link] (store) -- node[tag] {atividades} (user);
+    \draw[link] ([xshift=-1.2cm]store.south) |- ++(-1.0, -0.55) -| node[tag, pos=0.3] {contas e \textit{ranking}} (global.north);
+
+    % Session loop and hardware
+    \draw[link] (loop) -- node[tag] {física} (phys);
+    \draw[link] (loop) -- node[tag] {inclinação ou ERG} (ble);
+    \draw[link] (ble.west) -- (2.5*\dx, -2*\dy) |- node[tag, pos=0.3] {telemetria} ([yshift=-0.3cm]app.east);
+    \draw[<->, line width=0.7pt, black!55] (ble) -- node[tag] {BLE} (hw);
+
+    % Legend
+    \node[anchor=north west, font=\scriptsize, align=left] at (-1.9, -2.5*\dy-0.15) {%
+      \tikz\draw[blueargus, fill=blueargus!7, rounded corners=1pt] (0,0) rectangle (0.35,0.22);~interface\quad
+      \tikz\draw[greenargus!70!black, fill=greenargus!7, rounded corners=1pt] (0,0) rectangle (0.35,0.22);~núcleo Go\\[3pt]
+      \tikz\draw[purple!70!black, fill=purple!7, rounded corners=1pt] (0,0) rectangle (0.35,0.22);~banco de dados\quad
+      \tikz\draw[orangeargus!90!black, fill=orangeargus!9, rounded corners=1pt] (0,0) rectangle (0.35,0.22);~rede\\[3pt]
+      \tikz\draw[black!45, fill=black!5, rounded corners=1pt] (0,0) rectangle (0.35,0.22);~sistema externo};
+\end{tikzpicture}
