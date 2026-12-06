@@ -10,6 +10,7 @@
 \usepackage{cmap}                               % busca indexada no PDF
 \usepackage[T1]{fontenc}                        % acentuação correta
 \usepackage[utf8]{inputenc}                     % entrada UTF-8
+\usepackage{mathptmx}                            % fonte Times (texto e matemática)
 \usepackage{lastpage}                           % referência à última página
 \usepackage{graphicx}                           % figuras
 \usepackage{float}                              % posicionamento explícito de tabelas
@@ -25,56 +26,21 @@
 \sisetup{output-decimal-marker={,}, per-mode=symbol, group-digits=integer, group-separator={.}, group-minimum-digits=4}
 \usepackage{csquotes}                           % aspas tipográficas
 \usepackage{pdfpages}                           % inclusão do certificado INPI
-\usepackage{listings}                           % trechos de código
 
 % ---------------------------------------------------------------------
-%  Listagens de código
+%  Float placement: keep tables and figures next to the text that cites
+%  them and avoid pages holding a single float centred vertically.
 % ---------------------------------------------------------------------
-\lstdefinelanguage{Go}{
-  keywords={break,case,chan,const,continue,default,defer,else,fallthrough,
-    for,func,go,goto,if,import,interface,map,package,range,return,select,
-    struct,switch,type,var},
-  sensitive=true,
-  morecomment=[l]{//},
-  morecomment=[s]{/*}{*/},
-  morestring=[b]",
-}
-\lstdefinelanguage{JavaScript}{
-  keywords={break,case,catch,continue,debugger,default,delete,do,else,finally,
-    for,function,if,in,instanceof,new,return,switch,this,throw,try,typeof,var,
-    void,while,with,class,const,enum,export,extends,import,super,let,yield,
-    async,await,of,static,get,set},
-  sensitive=true,
-  morecomment=[l]{//},
-  morecomment=[s]{/*}{*/},
-  morestring=[b]',
-  morestring=[b]",
-}
-\lstdefinestyle{argus}{
-  basicstyle=\ttfamily\footnotesize,
-  breaklines=true,
-  columns=fullflexible,
-  keepspaces=true,
-  frame=single,
-  rulecolor=\color{black!25},
-  backgroundcolor=\color{black!3},
-  numbers=left,
-  numberstyle=\tiny\color{black!45},
-  numbersep=5pt,
-  xleftmargin=1.4em,
-  framexleftmargin=1.4em,
-  captionpos=b,
-  showstringspaces=false,
-  keywordstyle=\color{blueargus}\bfseries,
-  commentstyle=\color{green!35!black}\itshape,
-  stringstyle=\color{red!55!black},
-  tabsize=2,
-  aboveskip=0.6em,
-  belowskip=0.4em,
-}
-\lstset{style=argus}
-\renewcommand{\lstlistingname}{Listagem}
-\renewcommand{\lstlistlistingname}{Lista de listagens}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
 
 % ---------------------------------------------------------------------
 %  TikZ — diagramas de arquitetura
@@ -110,14 +76,39 @@
 }
 
 % ---------------------------------------------------------------------
-%  Citações no padrão ABNT (numérica)
+%  Citações no padrão ABNT (sistema autor-data, NBR 10520)
 % ---------------------------------------------------------------------
-\usepackage[num]{abntex2cite}
+\usepackage[alf]{abntex2cite}
 
 % ---------------------------------------------------------------------
 %  Tipografia
 % ---------------------------------------------------------------------
+% Times em todo o documento: texto, títulos, tabelas e figuras.
 \renewcommand{\familydefault}{\rmdefault}
+\renewcommand{\sfdefault}{\rmdefault}
+% Títulos em tamanho 12 (NBR 14724), diferenciados por negrito e caixa:
+% capítulo em maiúsculas e negrito; seção em maiúsculas sem negrito;
+% subseção com inicial maiúscula e negrito.
+\renewcommand{\ABNTEXchapterfont}{\rmfamily\bfseries}
+\renewcommand{\ABNTEXpartfont}{\rmfamily\bfseries}
+\renewcommand{\ABNTEXsectionfont}{\rmfamily}
+\renewcommand{\ABNTEXsubsectionfont}{\rmfamily\bfseries}
+\renewcommand{\ABNTEXsubsubsectionfont}{\rmfamily\itshape}
+\renewcommand{\ABNTEXsubsubsubsectionfont}{\rmfamily}
+\renewcommand{\ABNTEXchapterfontsize}{\normalsize}
+\renewcommand{\ABNTEXpartfontsize}{\normalsize}
+\renewcommand{\ABNTEXsectionfontsize}{\normalsize}
+\renewcommand{\ABNTEXsubsectionfontsize}{\normalsize}
+\renewcommand{\ABNTEXsubsubsectionfontsize}{\normalsize}
+\renewcommand{\ABNTEXsubsubsubsectionfontsize}{\normalsize}
+% NBR 14724: titles are separated from the following text by one blank
+% line at 1.5 spacing, for chapters and sections alike. The memoir
+% default after a chapter title (40pt) is replaced by one baseline.
+\AtBeginDocument{%
+  \setlength{\afterchapskip}{\baselineskip}%
+  \setaftersecskip{\baselineskip}%
+  \setaftersubsecskip{\baselineskip}%
+}
 \setlength{\parindent}{1.5cm}
 
 % Espaçamento padrão ABNT (1,5) é definido pela classe abntex2.
