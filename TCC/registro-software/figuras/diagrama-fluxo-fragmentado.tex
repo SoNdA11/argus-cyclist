@@ -1,0 +1,38 @@
+% =====================================================================
+%  Fragmented workflow: one application (and one account) per step.
+%  Adapted from slide 4 of the defense presentation.
+% =====================================================================
+\begin{tikzpicture}[
+    app/.style={rectangle, rounded corners=3pt, draw=black!35, fill=white,
+      line width=0.7pt, minimum width=3.7cm, minimum height=1.9cm,
+      text width=3.5cm, align=flush center, font=\small},
+    bar/.style={rectangle, rounded corners=3pt, fill=black!6, draw=black!35,
+      line width=0.7pt, minimum width=3.7cm, minimum height=0.45cm,
+      font=\scriptsize\itshape, text=black!60},
+    tag/.style={rectangle, rounded corners=2pt, draw=redargus, text=redargus,
+      font=\scriptsize\bfseries, inner sep=2pt, fill=white},
+    gap/.style={font=\scriptsize, text=black!65, align=flush center},
+    cut/.style={redargus, dashed, line width=0.9pt},
+]
+    \def\dx{5.5}
+    \foreach \i/\name/\title/\sub in {
+        0/a/Planejar a rota/aplicativo de mapas,
+        1/b/Pedalar no rolo/aplicativo de simulação,
+        2/c/Analisar o treino/plataforma de análise,
+        3/d/Juntar os números/planilha} {
+      \node[app] (\name) at (\i*\dx, 0) {\textbf{\title}\\[3pt]{\footnotesize\color{black!60}\sub}};
+      \node[bar, anchor=south] at (\name.north) {conta e login};
+    }
+
+    % Manual transfers between applications
+    \foreach \from/\to/\fmt/\verb in {a/b/GPX/{exportar e\\importar}, b/c/FIT/{exportar e\\enviar}, c/d/números/{copiar e\\colar}} {
+      \draw[cut] (\from.east) -- (\to.west)
+        coordinate[midway] (m\from);
+      \node[font=\small\bfseries, text=redargus] at (m\from) {$\times$};
+      \node[tag, above=0.32cm] at (m\from) {\fmt};
+      \node[gap, below=0.22cm] at (m\from) {\verb};
+    }
+
+    \node[font=\small, text=black!70] at (1.5*\dx, -1.55)
+      {Quatro aplicativos, três transferências manuais e uma conta em cada um.};
+\end{tikzpicture}

@@ -5,47 +5,31 @@
 \chapter{RESULTADOS, VALIDAÇÃO E DISCUSSÃO}
 \label{cap:resultados}
 
-Este capítulo apresenta o que foi observado durante o desenvolvimento e a
-avaliação do \argus{}. O objetivo não é demonstrar superioridade sobre
-plataformas comerciais, mas verificar se o artefato sustenta o fluxo proposto,
-quais requisitos foram atendidos e quais permanecem em aberto. A apresentação
-distingue evidência de construção, evidência de demonstração e evidência de
-avaliação, conforme definido no Capítulo~\ref{cap:metodologia}.
+Este capítulo apresenta o que foi observado no desenvolvimento e na avaliação do
+\argus{}: quais requisitos foram atendidos, em quais plataformas, com que
+evidência, e o que ficou em aberto.
 
 \section{Estratégia de avaliação}
 \label{sec:estrategia-avaliacao}
 
-A avaliação foi organizada em quatro frentes complementares:
-
-\begin{itemize}
-    \item \textbf{funcional}: no desktop, execução do fluxo completo (GPX,
-        sensores, rolo, sessão, análise e exportação); no Android, execução
-        da sessão ao vivo; conferência contra os requisitos da
-        Tabela~\ref{tab:requisitos};
-    \item \textbf{plataformas}: verificação de compilação e uso em
-        \textit{desktop} Windows/Linux e em telefone Android, com profundidade
-        funcional diferente e registro explícito do que não foi validado;
-    \item \textbf{dados}: inspeção do acervo de arquivos \texttt{.FIT} e
-        verificação de aceitação por Strava e Intervals.icu em testes de
-        exportação;
-    \item \textbf{piloto}: uso do sistema pelo próprio autor em sessões com
-        rolo e sensor de frequência cardíaca reais, com diário de observações.
-\end{itemize}
-
-A avaliação não inclui medição instrumentada de latência, consumo de memória ou
-estabilidade por longa duração. Essas grandezas são relevantes, mas exigiriam
-instrumentação e protocolo próprios; por isso, não são apresentadas como
-resultados. A ausência é declarada e retomada nas limitações.
+A avaliação teve quatro frentes: a \textbf{funcional}, que conferiu o fluxo
+contra os requisitos da Tabela~\ref{tab:requisitos}; a de \textbf{plataformas},
+que registrou o que foi compilado e usado em cada sistema; a de \textbf{dados},
+que verificou os arquivos FIT no Strava e no Intervals.icu; e o \textbf{piloto},
+com o autor pedalando com rolo e cinta reais. Latência, consumo de memória e
+estabilidade em sessões longas não foram medidos, porque exigiriam
+instrumentação própria.
 
 \section{Avaliação funcional}
 \label{sec:avaliacao-funcional}
 
-As funcionalidades foram exercitadas manualmente ao longo do desenvolvimento,
-em sessões livres, treinos estruturados e modos de evento. A
-Tabela~\ref{tab:avaliacao-funcional} relaciona os requisitos aos tipos de
-evidência observados e ao status atribuído.
+As funcionalidades foram exercitadas em sessões livres, treinos estruturados e
+modos de evento. A Tabela~\ref{tab:avaliacao-funcional} relaciona cada requisito
+à evidência observada. As Figuras~\ref{fig:screenshot-career}
+e~\ref{fig:screenshot-history} mostram o painel de carga, com o PMC, e o
+histórico de atividades com as métricas calculadas.
 
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{Síntese da avaliação funcional}
     \label{tab:avaliacao-funcional}
@@ -86,12 +70,7 @@ evidência observados e ao status atribuído.
     \par\small Fonte: autoria própria.
 \end{table}
 
-As Figuras~\ref{fig:screenshot-career} e~\ref{fig:screenshot-history} mostram
-duas telas usadas na conferência: o painel de carga com PMC e o histórico de
-atividades com as métricas calculadas. Elas são evidências de interface, não
-provas de exatidão fisiológica.
-
-\begin{figure}[htbp]
+\begin{figure}[htb]
     \centering
     \includegraphics[width=0.85\textwidth]{figuras/screenshot-04-career}
     \caption{\textit{Dashboard} de carreira: PMC (CTL/ATL/TSB) e desvio cardiovascular}
@@ -99,7 +78,7 @@ provas de exatidão fisiológica.
     \small Fonte: autoria própria.
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
     \centering
     \includegraphics[width=0.85\textwidth]{figuras/screenshot-03-history}
     \caption{Histórico de atividades com métricas fisiológicas}
@@ -107,15 +86,14 @@ provas de exatidão fisiológica.
     \small Fonte: autoria própria.
 \end{figure}
 
-\section{Avaliação de plataformas}
+\section{Plataformas}
 \label{sec:avaliacao-plataformas}
 
-A Tabela~\ref{tab:plataformas} separa o que foi efetivamente exercitado do que
-existe apenas como preparação. Essa distinção é importante porque o título do
-trabalho usa a palavra ``multiplataforma'': ela se sustenta nas plataformas
-validadas, não em uma promessa de cobertura universal.
+A Tabela~\ref{tab:plataformas} separa o que foi exercitado do que existe apenas
+como preparação. O Android foi validado em telefone, e não em tablet; o código
+iOS do projeto Capacitor não foi compilado nem executado em um dispositivo Apple.
 
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{Status de validação por plataforma}
     \label{tab:plataformas}
@@ -148,31 +126,18 @@ validadas, não em uma promessa de cobertura universal.
     \par\small Fonte: autoria própria.
 \end{table}
 
-A validação em Android foi feita em telefone, não em tablet. O layout usa
-\textit{breakpoints} e reorganização de painéis, mas isso não equivale a um
-teste de usabilidade em tela grande. Da mesma forma, a existência de código
-iOS no projeto Capacitor não significa que o aplicativo tenha sido compilado,
-assinado ou executado em um dispositivo Apple.
-
-\section{Integridade dos dados exportados}
+\section{Arquivos exportados}
 \label{sec:avaliacao-dados}
 
-O diretório de trabalho reúne 274 arquivos \texttt{.FIT}, 23 arquivos GPX e 5
-arquivos ZWO, acumulados durante o desenvolvimento e as sessões de teste. Esse
-acervo documenta a variedade de percursos e de sessões, mas não é uma amostra
-aleatória nem um conjunto controlado.
+O acervo de trabalho reúne 274 arquivos \texttt{.FIT}, acumulados ao longo do
+desenvolvimento; não é uma amostra aleatória nem controlada. Nos testes de
+exportação, os arquivos foram aceitos pelo Strava e pelo Intervals.icu, e a
+conferência manual comparou distância, duração, potência média, elevação e FC
+entre o aplicativo e as plataformas (Tabela~\ref{tab:dados-fit}). A validação
+com o validador oficial do FIT SDK e a comparação com um sistema de referência
+independente ficam como trabalhos futuros.
 
-Nos testes de exportação, arquivos gerados pelo \argus{} foram aceitos pelo
-Strava e pelo Intervals.icu. A conferência manual comparou distância, duração,
-potência média, elevação e frequência cardíaca entre o aplicativo e as
-plataformas de destino. A aceitação por Strava e Intervals.icu é a evidência de
-interoperabilidade disponível; a validação formal com o validador oficial do FIT
-SDK permanece como trabalho futuro. A comparação estatística com um sistema de
-referência independente também permanece como trabalho futuro. A
-Tabela~\ref{tab:dados-fit} resume o que
-foi verificado e o que permanece em aberto.
-
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{Verificação dos arquivos exportados}
     \label{tab:dados-fit}
@@ -205,124 +170,111 @@ foi verificado e o que permanece em aberto.
 \section{Estudo piloto}
 \label{sec:piloto-resultados}
 
-O piloto foi conduzido pelo autor com o rolo inteligente ThinkRider X2 MAX, o
-sensor óptico de frequência cardíaca Cycplus H1, usado no braço. A comunicação
-também foi exercitada com uma bicicleta ergométrica Spinning, modelo SB2000. As
-sessões ocorreram em um notebook com Arch Linux, um PC com Windows 11 e um
-telefone Android, com durações típicas de 30 a 60 minutos.
+O piloto usou o rolo inteligente ThinkRider X2 MAX e o sensor óptico de FC
+Cycplus H1, usado no braço; a comunicação também foi testada com uma bicicleta
+ergométrica Spinning SB2000. As sessões, de 30 a 60 minutos, ocorreram em um
+notebook com Arch Linux, um PC com Windows 11 e um telefone Android. No
+\textit{desktop}, foram feitos os três cenários: reconhecimento do percurso
+Geraardsbergen--Leberg, exploração de uma rota de outra região e um treino
+estruturado com exportação do FIT. No Android, o reconhecimento e a exploração
+foram repetidos como sessão ao vivo.
 
-Três cenários organizaram o uso no desktop:
+\subsection{Uma sessão em detalhe}
+\label{sec:sessao-girona}
 
-\begin{enumerate}
-    \item \textbf{reconhecimento}: o percurso Geraardsbergen--Leberg
-        (aproximadamente 21~km, 297~m de ganho e rampas de até 18,2\%);
-    \item \textbf{exploração}: uma rota de outra região, escolhida para
-        verificar a leitura do mapa e do perfil;
-    \item \textbf{treino}: uma sessão estruturada, com exportação e conferência
-        do arquivo FIT.
-\end{enumerate}
+A Figura~\ref{fig:sessao-girona} mostra uma sessão de 27/04/2026 em um percurso
+de Girona, em modo ERG, e a Tabela~\ref{tab:sessao-girona} reúne as métricas
+calculadas sobre ela, com FTP de 153~W. A potência ficou estável no alvo, com
+duas quedas curtas perto dos 40 minutos, enquanto a FC subiu lentamente ao longo
+da sessão. Essa é a deriva cardiovascular descrita na
+Seção~\ref{sec:decoupling-hrr}: com potência praticamente constante, a eficiência
+da segunda metade (área azul) foi 8,3\% menor que a da primeira, acima do limiar
+de 5\% usado na literatura de treino. Os primeiros 10 minutos (área cinza) ficam
+fora do cálculo.
 
-No Android, o reconhecimento e a exploração foram repetidos como sessão ao vivo.
-O diário de uso registrou observações qualitativas, resumidas a seguir.
+\begin{figure}[htb]
+    \centering
+    \caption{Potência e frequência cardíaca na sessão de Girona}
+    \label{fig:sessao-girona}
+    \input{figuras/grafico-sessao-girona}
+    \vspace{0.1cm}
+    \par\small Fonte: autoria própria, a partir do arquivo FIT da sessão.
+\end{figure}
 
-\textbf{Conclusão do fluxo.} No desktop, o ciclo GPX \(\rightarrow\) sessão
-\(\rightarrow\) FIT \(\rightarrow\) análise foi concluído em Windows e Linux. No
-Android, o ciclo foi GPX \(\rightarrow\) sessão ao vivo, sem FIT ou histórico. A
-importação do GPX e a geração do perfil não exigiram edição manual. A conexão
-BLE funcionou nos equipamentos testados, mas, no Windows, às vezes foi
-necessário reabrir o escaneamento para que o rolo aparecesse com os serviços
-esperados.
+\begin{table}[htb]
+    \centering
+    \caption{Métricas da sessão de Girona (27/04/2026)}
+    \label{tab:sessao-girona}
+    \small
+    \begin{tabular}{@{}l r @{\hspace{1.6cm}} l r@{}}
+        \toprule
+        \textbf{Potência} & & \textbf{Frequência cardíaca} & \\
+        \midrule
+        Média & 96~W & Média / máxima & 139 / 169~bpm \\
+        NP & 106~W & TRIMP & 71 \\
+        IF & 0,69 & Desacoplamento & 8,3\% \\
+        TSS & 49 & HRR (1 / 2~min) & 26 / 28~bpm \\
+        \midrule
+        Distância & 20,95~km & Tempo ativo & 61~min \\
+        Ganho de elevação & 335~m & & \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.2cm}
+    \par\small Fonte: autoria própria. Métricas recalculadas a \SI{1}{\hertz}.
+\end{table}
 
-\textbf{Reconhecimento.} O perfil altimétrico e o mapa permitiram identificar as
-subidas principais antes de pedalar. A simulação de inclinação reproduziu a
-sequência de esforço, mas não a superfície, o clima ou a geometria real das
-curvas. O uso foi considerado útil para ensaiar ritmo e reconhecer a ordem das
-dificuldades, não para substituir o reconhecimento presencial.
+\subsection{Observações de uso}
+\label{sec:observacoes-uso}
 
-\textbf{Exploração.} A rota de outra região foi pedalada sem deslocamento. O
-mapa cumpriu a função de orientação, e o perfil ajudou a entender a geometria do
-lugar. A experiência foi mais analítica do que imersiva: não há vídeo, avatar
-detalhado ou interação social.
+No \textit{desktop}, o ciclo GPX, sessão, FIT e análise foi concluído em Windows e
+Linux; no Android, o ciclo foi GPX e sessão ao vivo. A importação do GPX não
+exigiu edição manual. A conexão BLE funcionou nos equipamentos testados, mas,
+no Windows, às vezes foi preciso repetir a varredura para que o rolo aparecesse
+com todos os serviços.
 
-\textbf{Treino.} A sessão estruturada foi executada e exportada. As métricas
-apareceram no histórico e no painel de carga. A IA local gerou planos ZWO, mas
-a inferência em CPU foi lenta em modelos maiores; modelos pequenos responderam
-em tempo aceitável para uso não interativo.
-
-\textbf{Mobilidade.} No telefone Android, a sessão ao vivo foi concluída, mas a
-tela pequena exigiu reorganização de painéis e tornou a leitura de gráficos
-menos confortável. Não houve encerramento com FIT nem consulta posterior no
-próprio aplicativo; o teste não foi repetido em tablet.
-
-\textbf{Mapa e rede.} O mapa 3D depende de \textit{tiles} remotos. Em sessões
-sem rede, o restante do fluxo continuou, mas o mapa ficou incompleto. Isso
-mostra que a expressão ``local-first'' se aplica ao dado e ao processamento, não
-a todos os recursos visuais.
+No reconhecimento, o perfil e o mapa permitiram identificar as subidas antes de
+pedalar, e o rolo reproduziu a sequência de esforço, mas não a superfície nem as
+curvas. Serviu para ensaiar o ritmo e conhecer a ordem das dificuldades. Na
+exploração, o mapa orientou e o perfil ajudou a entender o lugar, numa
+experiência mais analítica do que imersiva. No treino, as métricas apareceram no
+histórico e no painel de carga; a IA local gerou planos ZWO, com respostas lentas
+em CPU nos modelos maiores. No telefone, a sessão ao vivo foi concluída, mas a
+tela pequena exigiu reorganizar os painéis e dificultou a leitura dos gráficos.
+Sem rede, o fluxo continuou, mas o mapa ficou incompleto.
 
 \section{Discussão}
 \label{sec:discussao-resultados}
 
-Os resultados sustentam a viabilidade técnica do fluxo proposto e mostram que
-o \argus{} entrega, em um único artefato, a integração entre percurso,
-simulação, análise fisiológica e histórico local. A contribuição está nessa
-integração e na transparência do processo. Biketerra, Ride Cave, TrainingPeaks
-Virtual e Incyclist cobrem partes desse percurso; no \textit{desktop}, o
-\argus{} se posiciona por manter o código aberto, o histórico local e as
-fórmulas explícitas no mesmo fluxo.
+Os resultados mostram que o fluxo proposto é tecnicamente viável: no
+\textit{desktop}, o \argus{} integra percurso, simulação, análise fisiológica e
+histórico local em um só aplicativo. Biketerra, Ride Cave, TrainingPeaks Virtual
+e Incyclist cobrem partes desse fluxo; o que diferencia o \argus{} é manter, no
+mesmo lugar, o código aberto, o histórico local e as fórmulas explícitas.
 
-Sob a lente da \textit{Design Science Research}, a avaliação confirma a
-adequação do artefato ao problema formulado, mas com duas ressalvas. A primeira
-é que o problema foi formulado a partir da experiência do autor e de uma
-revisão de plataformas, não de uma pesquisa com uma amostra ampla de ciclistas.
-A segunda é que a avaliação privilegiou a conclusão do fluxo, não a medição de
-usabilidade ou de eficácia de treinamento.
-
-A comparação com a literatura de fisiologia exige cautela. As métricas
-calculadas são implementações de equações conhecidas, mas o sistema não foi
-submetido a um protocolo de validação contra VO\textsubscript{2}max, lactato ou
-calorimetria. O teste de cinco minutos é usado como proxy de MAP; os limiares
-VT1/VT2 são marcados manualmente; o TRIMP usa um coeficiente populacional; e as zonas de
-frequência cardíaca são aproximadas por percentual da máxima. Essas escolhas são
-defensáveis para acompanhamento, mas não autorizam diagnóstico clínico.
+Do ponto de vista da DSR, a avaliação confirma que o artefato responde ao
+problema formulado, com duas ressalvas: o problema partiu da experiência do
+autor e da análise de plataformas, e não de uma pesquisa com ciclistas; e a
+avaliação verificou a conclusão do fluxo, e não a usabilidade ou a eficácia de
+treino. As métricas implementam equações conhecidas, mas não foram comparadas a
+medidas de laboratório, e servem para acompanhamento, não para diagnóstico.
 
 \section{Limitações}
 \label{sec:limitacoes-resultados}
 
-As limitações principais são:
-
 \begin{itemize}
-    \item \textbf{amostra única}: o piloto foi realizado pelo autor, sem grupo
-        de controle, sem outros participantes e sem instrumento padronizado de
-        usabilidade;
-    \item \textbf{ausência de medição de latência e memória}: não houve
-        instrumentação dedicada; por isso, o trabalho não apresenta limites
-        numéricos de latência ou de \textit{footprint}, e a medição permanece
-        como trabalho futuro;
-    \item \textbf{cobertura de hardware}: o conjunto de rolos, sensores de
-        frequência cardíaca e demais sensores foi restrito; outros fabricantes
-        podem apresentar problemas de pareamento ou de protocolo;
-    \item \textbf{caminho FTMS}: o hardware de teste expôs FE-C; um rolo
-        exclusivamente FTMS não foi validado, e o tratamento do ponto de
-        controle tem a limitação descrita no Capítulo~\ref{cap:implementacao};
-    \item \textbf{plataformas não validadas}: iOS/iPadOS, tablet Android e
-        \textit{desktop} macOS permanecem como preparação ou layout projetado;
-    \item \textbf{escopo funcional do Android}: o modo móvel cobre a sessão ao
-        vivo, mas não exporta FIT, não mantém histórico e não inclui testes de
-        aptidão, rolo virtual ou integrações;
-    \item \textbf{mapas}: a visualização completa depende de tiles remotos;
-    \item \textbf{sem validação clínica}: as métricas fisiológicas não foram
-        comparadas a medidas laboratoriais;
-    \item \textbf{sem multiplayer}: não há corrida em tempo real com outros
-        atletas nem infraestrutura social.
+    \item \textbf{amostra única}: piloto feito pelo autor, sem outros
+        participantes e sem questionário padronizado de usabilidade;
+    \item \textbf{desempenho não medido}: não há números de latência ou de
+        consumo de memória;
+    \item \textbf{hardware restrito}: poucos rolos e sensores; outros
+        fabricantes podem ter problemas de pareamento ou de protocolo;
+    \item \textbf{FTMS}: nenhum rolo exclusivamente FTMS foi testado, e o
+        ponto de controle tem a falha descrita na Seção~\ref{sec:implementacao-ftms};
+    \item \textbf{plataformas}: iOS/iPadOS, tablets Android e macOS não foram
+        validados, e o Android não exporta FIT nem guarda histórico;
+    \item \textbf{mapas}: a visualização completa depende de \textit{tiles}
+        remotos;
+    \item \textbf{fisiologia}: as métricas não foram comparadas a medidas
+        laboratoriais;
+    \item \textbf{social}: não há corrida em tempo real com outros atletas.
 \end{itemize}
-
-\section{Síntese do capítulo}
-\label{sec:sintese-resultados}
-
-No desktop, o \argus{} cumpriu o fluxo que se propôs a demonstrar nas condições
-testadas: importar um percurso real, simular a estrada, registrar telemetria,
-analisar a sessão e manter o histórico local. No Android, cumpriu a sessão ao
-vivo, sem fechar o ciclo de FIT e análise. O resultado é uma prova de viabilidade
-técnica e de integração, não uma prova de eficácia esportiva. A próxima etapa é
-ampliar a avaliação com outros ciclistas e instrumentar as grandezas que aqui
-foram apenas observadas qualitativamente.

@@ -1,0 +1,42 @@
+% =====================================================================
+%  How the Argus Cyclist talks to the trainer over BLE: notifications
+%  carry telemetry; writes carry the control command.
+%  Adapted from slide 10 of the defense presentation.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2.4mm]},
+    end/.style={rectangle, rounded corners=4pt, draw, line width=1pt,
+      minimum width=3.6cm, minimum height=2.4cm, align=flush center, font=\small},
+    pill/.style={rectangle, rounded corners=6pt, draw, line width=0.9pt,
+      fill=white, font=\footnotesize\bfseries, inner sep=3pt},
+    lbl/.style={font=\scriptsize, text=black!65, align=flush center},
+    stepn/.style={circle, fill=black!65, text=white, font=\scriptsize\bfseries,
+      minimum size=0.5cm, inner sep=0pt},
+    stept/.style={font=\scriptsize, align=flush left, text width=3.2cm, anchor=north west},
+]
+    \node[end, draw=blueargus, fill=blueargus!6] (argus) at (0, 0)
+      {\textbf{Argus Cyclist}\\[2pt]{\footnotesize computador ou celular}\\[2pt]{\scriptsize cliente GATT}};
+    \node[end, draw=greenargus!70!black, fill=greenargus!7] (rolo) at (12.4, 0)
+      {\textbf{Rolo e sensores}\\[2pt]{\footnotesize potência, FC e cadência}\\[2pt]{\scriptsize periférico GATT}};
+
+    % Telemetry: peripheral -> client (notifications)
+    \draw[->, line width=1pt, black!50] ([yshift=0.55cm]rolo.west) -- ([yshift=0.55cm]argus.east);
+    \node[pill, draw=blueargus, text=blueargus] at (3.6, 0.55) {88 rpm};
+    \node[pill, draw=redargus, text=redargus] at (6.2, 0.55) {142 bpm};
+    \node[pill, draw=orangeargus!90!black, text=orangeargus!80!black] at (8.8, 0.55) {210 W};
+    \node[lbl, anchor=south] at (6.2, 0.9) {notificações: cerca de três por segundo no piloto};
+
+    % Control: client -> peripheral (write)
+    \draw[->, line width=1pt, black!50] ([yshift=-0.55cm]argus.east) -- ([yshift=-0.55cm]rolo.west);
+    \node[pill, draw=greenargus!70!black, text=greenargus!55!black] at (6.2, -0.55) {inclinação 6,5\%};
+    \node[lbl, anchor=north] at (6.2, -0.9) {escrita: FTMS (\texttt{0x2AD9}) ou FE-C (página 51)};
+
+    % Connection steps, evenly spaced under the diagram
+    \foreach \x/\n/\t in {-1.8/1/{\textbf{Descoberta}: o rolo anuncia os serviços que oferece},
+                          2.3/2/{\textbf{Conexão}: o Argus habilita as notificações (CCCD)},
+                          6.4/3/{\textbf{Recepção}: potência, FC e cadência chegam sozinhas},
+                          10.5/4/{\textbf{Controle}: a inclinação do percurso vira resistência}} {
+      \node[stepn, anchor=north west] (n\n) at (\x, -2.0) {\n};
+      \node[stept] at ([xshift=4pt, yshift=2pt]n\n.north east) {\t};
+    }
+\end{tikzpicture}

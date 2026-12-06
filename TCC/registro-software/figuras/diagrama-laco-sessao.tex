@@ -1,0 +1,45 @@
+% =====================================================================
+%  What the session loop does with each BLE notification (desktop).
+%  Replaces the source listing of app.go used in the previous version.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2.2mm]},
+    proc/.style={rectangle, rounded corners=3pt, draw=blueargus, fill=blueargus!6,
+      line width=0.8pt, minimum width=6.4cm, minimum height=0.85cm,
+      text width=6.1cm, align=flush center, font=\footnotesize},
+    io/.style={proc, draw=greenargus!70!black, fill=greenargus!7},
+    dec/.style={diamond, aspect=2.6, draw=orangeargus!90!black, fill=orangeargus!8,
+      line width=0.8pt, font=\footnotesize, align=flush center, inner sep=1pt},
+    side/.style={rectangle, rounded corners=3pt, draw=black!40, fill=black!4,
+      line width=0.7pt, text width=3.6cm, align=flush center, font=\scriptsize},
+    num/.style={font=\scriptsize\bfseries, text=black!55},
+    flow/.style={->, line width=0.8pt, black!55},
+]
+    % Left column
+    \node[io]   (a1) at (0, 0)     {notificação BLE chega pelo canal Go};
+    \node[proc] (a2) at (0, -1.25) {atualiza potência, cadência e FC};
+    \node[dec]  (a3) at (0, -2.75) {pausa ou\\resfriamento?};
+    \node[proc] (a4) at (0, -4.5) {$\Delta t$ desde a notificação anterior;\\tempo ativo $+{=}\ \Delta t$};
+    \node[proc] (a5) at (0, -5.85) {reamostragem a 1~Hz para as métricas};
+    \node[side] (s1) at (-6.0, -2.75) {emite telemetria com velocidade zero; no resfriamento, guarda a FC em 60 e 120~s};
+
+    % Right column
+    \node[proc] (b1) at (7.6, 0)     {\textit{timeout} de 5~s zera o sinal ausente};
+    \node[proc] (b2) at (7.6, -1.25) {lê a inclinação do ponto atual da rota};
+    \node[proc] (b3) at (7.6, -2.5)  {envia ao rolo a inclinação ou a potência-alvo};
+    \node[proc] (b4) at (7.6, -3.75) {velocidade por bisseção; distância $+{=}\ v\,\Delta t$};
+    \node[proc] (b5) at (7.6, -5.0)  {grava o registro FIT e a recuperação};
+    \node[io]   (b6) at (7.6, -6.25) {envia \texttt{telemetry\_update} à interface};
+
+    \draw[flow] (a1) -- (a2);
+    \draw[flow] (a2) -- (a3);
+    \draw[flow] (a3) -- node[right, font=\scriptsize] {não} (a4);
+    \draw[flow] (a3) -- node[above, font=\scriptsize] {sim} (s1);
+    \draw[flow] (a4) -- (a5);
+    \draw[flow] (a5.east) -- ++(0.6,0) |- (b1.west);
+    \draw[flow] (b1) -- (b2);
+    \draw[flow] (b2) -- (b3);
+    \draw[flow] (b3) -- (b4);
+    \draw[flow] (b4) -- (b5);
+    \draw[flow] (b5) -- (b6);
+\end{tikzpicture}

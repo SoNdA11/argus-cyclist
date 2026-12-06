@@ -1,53 +1,36 @@
 % =====================================================================
 %  DIAGRAMA 2 — FLUXO DE TELEMETRIA ENTRE SENSOR E INTERFACE
+%  Sequence diagram: all participants share the same height and top
+%  line so that lifelines start at the same level.
 %  Fonte: autoria própria.
 % =====================================================================
 \begin{tikzpicture}[
-    scale=0.85, every node/.style={transform shape},
-    >=Stealth,
-    actor/.style={rectangle, draw, rounded corners, minimum width=2.0cm,
-      minimum height=0.7cm, align=center, font=\scriptsize\sffamily,
-      fill=blueargus!15, text=blueargus!90!black, thick},
-    edge node/.style={above, yshift=2pt, align=center, font=\tiny\sffamily},
-    note/.style={font=\scriptsize\sffamily, align=center},
+    >={Stealth[length=2.2mm]},
+    actor/.style={rectangle, draw=blueargus, rounded corners=3pt, line width=0.8pt,
+      minimum width=2.3cm, minimum height=1.15cm, text width=2.1cm,
+      align=flush center, font=\footnotesize, fill=blueargus!8, anchor=north},
+    num/.style={circle, fill=blueargus, text=white, font=\scriptsize\bfseries,
+      minimum size=0.45cm, inner sep=0pt},
+    msg/.style={->, line width=0.9pt, black!70},
+    edge node/.style={above, font=\scriptsize, fill=white, inner sep=1.5pt},
 ]
+    \def\dx{2.75}
+    \foreach \i/\n/\t in {0/sensor/Sensor BLE, 1/ble/Serviço BLE (Go), 2/sim/Laço da sessão (Go),
+                          3/wails/Ponte do Wails, 4/teb/Telemetry\-EventBus (JS), 5/canvas/HUD e mapa} {
+      \node[actor] (\n) at (\i*\dx, 0) {\t};
+      \node[num] at (\n.north west) {\the\numexpr\i+1\relax};
+      \draw[dashed, black!35] (\n.south) -- (\i*\dx, -5.6);
+    }
 
-    % Lifelines
-    \node[actor] (sensor) at (0,0) {Sensor BLE};
-    \node[actor] (ble) at (2.6,0) {Serviço BLE\\Go};
-    \node[actor] (sim) at (5.4,0) {Laço da\\sessão\\Go};
-    \node[actor] (wails) at (8.2,0) {Wails IPC};
-    \node[actor] (teb) at (10.8,0) {Telemetry\\EventBus\\JS};
-    \node[actor] (canvas) at (13.4,0) {HUD /\\mapa};
+    % Messages, one level per step
+    \foreach \a/\b/\y/\t in {0/1/-1.8/notificação GATT, 1/2/-2.55/telemetria, 2/3/-3.3/amostra e estado,
+                             3/4/-4.05/evento, 4/5/-4.8/publica} {
+      \draw[msg] (\a*\dx, \y) -- node[edge node] {\t} (\b*\dx, \y);
+    }
 
-    % Linhas tracejadas verticais
-    \foreach \p in {sensor,ble,sim,wails,teb,canvas}
-        \draw[dashed, black!40] (\p.south) -- (\p.south |- 0,-5.2);
-
-    % Setas horizontais
-    \draw[->, thick] (0,-1.4) -- node[edge node] {Notificação GATT}
-        (2.6,-1.4);
-    \draw[->, thick] (2.6,-2.2) -- node[edge node] {Telemetria}
-        (5.4,-2.2);
-    \draw[->, thick] (5.4,-3.0) -- node[edge node] {Amostra + estado}
-        (8.2,-3.0);
-    \draw[->, thick] (8.2,-3.8) -- node[edge node] {Evento}
-        (10.8,-3.8);
-    \draw[->, thick] (10.8,-4.6) -- node[edge node] {Publica}
-        (13.4,-4.6);
-
-    % Números sequenciais
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (sensor.north) {1};
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (ble.north) {2};
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (sim.north) {3};
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (wails.north) {4};
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (teb.north) {5};
-    \node[note, font=\scriptsize\bfseries, above=3pt] at (canvas.north) {6};
-
-    % Notas de comportamento
-    \node[note, font=\tiny\itshape, text=black!60, anchor=north west,
-        align=left, text width=12.4cm] at (-0.3,-5.35)
-        {Chegada depende do sensor; não há taxa fixa.\\
-         HUD recebe cada evento; o mapa limita a posição e anima a câmera.};
-
+    % Behaviour notes
+    \node[font=\scriptsize\itshape, text=black!60, anchor=north west, align=flush left,
+        text width=14cm] at (-1.15, -5.75)
+        {A chegada depende do sensor e não tem taxa fixa. O HUD atualiza a cada evento;
+         o mapa limita a atualização da posição e anima a câmera.};
 \end{tikzpicture}

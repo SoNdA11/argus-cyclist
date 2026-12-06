@@ -1,0 +1,48 @@
+% =====================================================================
+%  Development cycles and the INPI baseline.
+% =====================================================================
+\begin{tikzpicture}[
+    >={Stealth[length=2.4mm]},
+    frame/.style={rectangle, rounded corners=4pt, draw, line width=0.9pt,
+      minimum width=5.0cm, minimum height=3.7cm, anchor=north},
+    head/.style={font=\small\bfseries, align=flush center, anchor=north},
+    subt/.style={font=\footnotesize, text=black!60, align=flush center, anchor=north},
+    items/.style={font=\footnotesize, text width=4.6cm, align=flush left, anchor=north},
+    flow/.style={->, line width=1.1pt, black!55},
+]
+    \def\dx{5.7}
+    % #1 index, #2 color, #3 title, #4 subtitle, #5 item list
+    \def\cyclebox#1#2#3#4#5{%
+      \node[frame, draw=#2, fill=#2!7] (c#1) at (#1*\dx, 0) {};
+      \node[head] (h#1) at ([yshift=-0.2cm]c#1.north) {#3};
+      \node[subt] (s#1) at (h#1.south) {#4};
+      \node[items] at ([yshift=-0.15cm]s#1.south) {#5};
+    }
+    \cyclebox{0}{blueargus}{1º ciclo}{núcleo de simulação}{%
+      \textbullet~BLE com rolo e cinta de FC\\
+      \textbullet~GPX, inclinação e mapa 3D\\
+      \textbullet~SQLite local e exportação FIT\\
+      \textbullet~editor de rotas}
+    \cyclebox{1}{greenargus!70!black}{2º ciclo}{análise, treino e integrações}{%
+      \textbullet~treinos ZWO e testes de FTP\\
+      \textbullet~PMC, TRIMP, HRR e Pw:HR\\
+      \textbullet~modos de evento\\
+      \textbullet~Strava e Intervals.icu}
+    \cyclebox{2}{orangeargus!90!black}{3º ciclo}{mobilidade e experiência}{%
+      \textbullet~Android via Capacitor\\
+      \textbullet~MapLibre GL JS com terreno\\
+      \textbullet~assistente de IA local\\
+      \textbullet~desgaste de componentes}
+
+    \draw[flow] (c0.east) -- (c1.west);
+    \draw[flow] (c1.east) -- (c2.west);
+
+    % Process line (not to scale) with the INPI baseline after the first cycle
+    \draw[->, line width=0.8pt, black!45] (-2.5, -4.25) -- (2*\dx+2.6, -4.25);
+    \node[diamond, fill=redargus, inner sep=2.2pt] at (0.5*\dx, -4.25) {};
+    \node[font=\scriptsize, text=redargus, align=flush center, anchor=north] at (0.5*\dx, -4.4)
+      {linha de base registrada\\no INPI (20/01/2026)};
+
+    \node[font=\scriptsize, text=black!60, align=flush center] at (\dx, -5.55)
+      {cada ciclo: implementar, usar com rolo real, corrigir e registrar no Git (06/01 a 18/10/2026)};
+\end{tikzpicture}

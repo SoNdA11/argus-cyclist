@@ -1,0 +1,46 @@
+% =====================================================================
+%  One workflow, three uses: input, simulation, analysis and history.
+%  Adapted from slide 7 of the defense presentation.
+% =====================================================================
+\begin{tikzpicture}[
+    use/.style={rectangle, rounded corners=3pt, draw=black!30, fill=white,
+      line width=0.7pt, minimum width=4.6cm, minimum height=1.55cm,
+      text width=4.3cm, align=flush left, font=\footnotesize, anchor=north},
+    stop/.style={circle, draw=greenargus!70!black, fill=white, line width=1.1pt,
+      minimum size=0.62cm, font=\footnotesize\bfseries,
+      text=greenargus!60!black, inner sep=0pt},
+    stage/.style={font=\small\bfseries, align=flush center},
+    sub/.style={font=\footnotesize, text=black!65, align=flush center, text width=3.9cm},
+]
+    % Three uses served by the same workflow (same height, top-aligned)
+    \node[use] (u1) at (0, 4.0)
+      {\textbf{Reconhecimento}\\[1pt]ensaiar a prova antes do dia, com referências de ritmo};
+    \node[use] (u2) at (5.2, 4.0)
+      {\textbf{Exploração}\\[1pt]pedalar um lugar distante sem sair de casa};
+    \node[use] (u3) at (10.4, 4.0)
+      {\textbf{Treino}\\[1pt]o relevo varia a carga e as métricas são explícitas};
+
+    % The three uses enter the same workflow
+    \draw[decorate, decoration={brace, amplitude=6pt, mirror}, black!45, line width=0.8pt]
+      (-2.3, 2.3) -- (12.7, 2.3)
+      node[midway, below=8pt, font=\footnotesize, text=black!65]
+      {o mesmo fluxo, no mesmo aplicativo, atende aos três usos};
+
+    % Elevation-like line with the four stages
+    \def\route{(-2.3, 0.05) (-1.5, 0.25) (0.6, 0.85) (2.6, 1.05) (5.2, 0.7)
+        (7.4, 0.45) (9.4, 0.85) (11.6, 1.15) (12.7, 1.05)}
+    \fill[greenargus!8] (-2.3, -0.2) -- plot[smooth, tension=0.7] coordinates {\route}
+      -- (12.7, -0.2) -- cycle;
+    \draw[greenargus!70!black, line width=1.2pt] plot[smooth, tension=0.7] coordinates {\route};
+
+    \foreach \s/\x/\y/\n/\t/\d in {
+        s1/-1.2/0.33/1/Entrada/o GPX vira perfil de relevo,
+        s2/2.6/1.05/2/Simulação/o rolo reproduz a subida,
+        s3/6.6/0.5/3/Análise/métricas com fórmula explícita,
+        s4/10.9/1.1/4/Histórico/SQLite local e arquivo FIT} {
+      \node[stop] (\s) at (\x, \y) {\n};
+      \draw[black!25, dotted, line width=0.8pt] (\s.south) -- (\x, -0.45);
+      \node[stage, anchor=north] (l\s) at (\x, -0.45) {\t};
+      \node[sub, anchor=north] at (l\s.south) {\d};
+    }
+\end{tikzpicture}

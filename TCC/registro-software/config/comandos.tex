@@ -46,3 +46,9 @@
 
 % Nome realçado do projeto
 \newcommand{\argus}{\textbf{Argus Cyclist}}
+
+% Symbols for the comparison matrix (Chapter 2): meets, partial, not the focus.
+\newcommand{\atende}{\tikz[baseline=-0.55ex]\fill[greenargus!75!black] (0,0) circle (0.85ex);}
+\newcommand{\parcial}{\tikz[baseline=-0.55ex]{\draw[orangeargus!90!black, line width=0.6pt] (0,0) circle (0.85ex);
+  \fill[orangeargus!90!black] (0,-0.85ex) arc (-90:90:0.85ex) -- cycle;}}
+\newcommand{\naofoco}{\tikz[baseline=-0.55ex]\draw[black!45, line width=0.6pt] (0,0) circle (0.85ex);}

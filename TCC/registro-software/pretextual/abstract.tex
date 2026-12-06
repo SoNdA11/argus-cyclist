@@ -6,32 +6,28 @@
 \begin{otherlanguage*}{english}
 
 Virtual cycling combines smart trainers, route simulation and physiological
-analysis, yet the cyclist's workflow is often fragmented across route, training
+analysis, but cyclists often split this work across separate route, training
 and analysis applications. This work presents Argus Cyclist, an open-source,
 cross-platform software ecosystem for simulating, exploring and analysing real
-routes in virtual cycling. The thesis guiding the project is that a single
-workflow serves riders preparing for a race who want to recon the course, riders
-who want to experience a place they may never visit in person, and riders who
-want to train with physiological data. The GPX file is imported, the trainer
-simulates the road, telemetry is analysed and, on desktop, the history remains
-on the device; on Android, the live session covers import, simulation and
-telemetry, without FIT or history. The desktop was developed in Go, with a
-JavaScript frontend embedded through Wails; the same frontend is reused on
-Android through Capacitor, where physics and GPX parsing are reimplemented in
-JavaScript. The project follows Clean Architecture principles, Facade and
-Repository patterns, and local SQLite persistence on desktop. The desktop
-physics engine uses Martin's equation to estimate speed from gradient; the
-desktop analysis module computes Normalized Power (NP), Intensity Factor (IF),
-Training Stress Score (TSS), Training Impulse (TRIMP), the Performance
-Management Chart (PMC), heart rate recovery (HRR) and aerobic decoupling, with
-documented formulas and limitations. The study adopts Design Science Research
-and evaluates the artifact through a pilot study with the author, complemented
-by integration and \texttt{.FIT} export tests. Windows/Linux desktop (full
-workflow) and an Android phone (live session) were validated; iOS/iPadOS, an
-Android tablet and macOS desktop remain architectural preparation or projected
-layout, without device validation. The code is released
-under GPLv3, and the initial version was registered with the Brazilian National
-Institute of Industrial Property (INPI, Process BR512026003786-7).
+routes in virtual cycling. The same workflow serves three uses: reconnoitring a
+race course, getting to know a distant place and training with physiological
+data. On desktop, the system imports the GPX file, controls the trainer
+resistance from the route gradient, records telemetry, computes metrics and
+keeps the history on the device; on Android, it provides a live session without
+FIT export or history. The desktop application was developed in Go, with a
+JavaScript frontend embedded through Wails; the same frontend runs on Android
+through Capacitor, where physics and GPX parsing were reimplemented in
+JavaScript. Speed is estimated with Martin's equation, and the analysis module
+computes Normalized Power (NP), Intensity Factor (IF), Training Stress Score
+(TSS), Training Impulse (TRIMP), the Performance Management Chart (PMC), heart
+rate recovery (HRR) and aerobic decoupling, with documented formulas,
+references and limitations. The study follows Design Science Research and
+evaluates the system through a pilot study with the author, complemented by
+integration and \texttt{.FIT} export tests. Windows and Linux desktop (full
+workflow) and an Android phone (live session) were validated; iOS/iPadOS,
+Android tablets and macOS were not. The code is released under GPLv3, and the
+initial version was registered with the Brazilian National Institute of
+Industrial Property (INPI, Process BR512026003786-7).
 
 \textbf{Keywords}: Virtual cycling. Real routes. Open source. Physiological
 analysis. Cross-platform. Design Science Research.

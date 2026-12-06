@@ -2,77 +2,42 @@
 %  CAPÍTULO 5 — ARQUITETURA E DECISÕES DE PROJETO
 % =====================================================================
 
-\chapter[ARQUITETURA E DECISÕES DE PROJETO]{ARQUITETURA E\\DECISÕES DE PROJETO}
+\chapter{ARQUITETURA E DECISÕES DE PROJETO}
 \label{cap:arquitetura}
 
-A arquitetura do \argus{} procura manter a lógica de simulação, de telemetria e
-de análise independente do hardware e da interface, sem esconder as concessões
-necessárias para operar em \textit{desktop} e Android. Este capítulo descreve os
-fatores que orientaram o projeto, a \textit{stack} escolhida, a organização em
-camadas, a topologia de componentes, o modelo de persistência, o fluxo de
-telemetria, a arquitetura móvel e as compensações que decorrem dessas decisões.
-O objetivo não é apresentar uma arquitetura ideal, mas explicar por que esta
-arquitetura é adequada ao problema e onde ela deixa de ser.
+A arquitetura do \argus{} procura manter a simulação, a telemetria e a análise
+independentes do hardware e da interface, dentro das concessões necessárias
+para rodar no \textit{desktop} e no Android. Este capítulo apresenta a
+\textit{stack}, as camadas, os componentes, a persistência, o fluxo de
+telemetria, a versão móvel e as principais decisões de projeto.
 
-\section{Fatores arquiteturais}
+\section{Fatores que orientaram o projeto}
 \label{sec:fatores-arquiteturais}
 
-A arquitetura foi condicionada por seis fatores principais, resumidos na
-Tabela~\ref{tab:fatores-arquiteturais}. Eles não são requisitos abstratos: cada
-um produziu uma decisão concreta e um custo correspondente.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Fatores arquiteturais e respostas adotadas}
-    \label{tab:fatores-arquiteturais}
-    \small
-    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}
-        >{\raggedright\arraybackslash}p{5.0cm}
-        >{\raggedright\arraybackslash}p{5.8cm}@{}}
-        \toprule
-        \textbf{Fator} & \textbf{Resposta arquitetural} & \textbf{Custo ou
-        limite} \\
-        \midrule
-        Dado local & SQLite no dispositivo; arquivos FIT e GPX locais;
-        integrações opcionais & Sem sincronização entre dispositivos; backup
-        por conta do usuário \\
-        Telemetria em tempo real & \textit{Game loop} em Go, canais e
-        eventos assíncronos; frontend por barramento & Taxa depende dos
-        sensores; métricas exigem reamostragem a 1~Hz \\
-        Controle de hardware & Porta \code{TrainerService} com adaptadores
-        FTMS, FE-C sobre BLE e rolo virtual & Compatibilidade varia por
-        fabricante; ANT+ nativo não é suportado \\
-        Execução em desktop e Android & Núcleo Go no desktop; interface
-        compartilhada; física e GPX reimplementados em JavaScript no Android &
-        Duas implementações de física e de GPX; Android sem FIT e sem histórico \\
-        Código aberto e auditável & GPLv3; fórmulas e parâmetros no repositório
-        e no texto & Exposição de limitações e de dívida técnica \\
-        Equipe pequena e escopo de TCC & Monólito modular, sem servidor
-        próprio, com adaptadores isolados & Acoplamentos residuais em
-        \code{app.go}; ausência de migrações versionadas \\
-        \bottomrule
-    \end{tabular}
-    \vspace{0.2cm}
-    \par\small Fonte: autoria própria.
-\end{table}
-
-O fator mais decisivo é o controle do dado. O \argus{} não foi projetado como
-serviço de nuvem com um cliente fino; foi projetado como aplicação que continua
-funcionando sem conta e sem rede, exceto pelos recursos que dependem de
-terceiros, como os \textit{tiles} do mapa e as integrações esportivas. Essa
-escolha explica a persistência local, a IA via Ollama e a ausência de um
-servidor próprio. Ela também explica a duplicação de física no Android: sem o
-\textit{backend} Go no telefone, alguma implementação precisa calcular a
-velocidade no dispositivo.
+Quatro fatores pesaram mais nas decisões. O primeiro é o \textbf{dado local}: o
+aplicativo deve funcionar sem conta e sem rede, exceto pelos \textit{tiles} do
+mapa e pelas integrações, o que levou ao SQLite no dispositivo, à IA via Ollama
+e à ausência de servidor próprio. O segundo é a \textbf{telemetria em tempo
+real}, tratada por um laço de sessão em Go com canais e eventos assíncronos, sem
+bloquear a interface. O terceiro é o \textbf{controle de hardware}, isolado atrás
+de uma porta com adaptadores para FTMS, FE-C sobre BLE e rolo virtual. O quarto
+é \textbf{rodar no \textit{desktop} e no Android} com uma equipe de uma pessoa:
+a interface é compartilhada, mas, como o Android não executa o processo Go, a
+física e o GPX foram reimplementados em JavaScript.
 
 \section{\textit{Stack} tecnológica}
 \label{sec:stack}
 
-A \textit{stack} combina uma linguagem de sistema no núcleo, uma interface web
-reutilizável e um contêiner nativo para desktop e Android. A
-Tabela~\ref{tab:stack} resume as escolhas e as razões.
+A Tabela~\ref{tab:stack} resume as tecnologias e suas razões. Go foi escolhido
+pelo modelo de concorrência, adequado a um processo que mantém conexões BLE, um
+laço de simulação e operações de arquivo no mesmo binário. O Wails reaproveita a
+interface web e expõe métodos Go sem servidor HTTP: o aplicativo é um processo
+nativo com um WebView do sistema, e não uma página no navegador
+(Seção~\ref{sec:desktop-browser}). No Android, o Capacitor empacota a mesma
+interface e acessa o BLE pelo \textit{plugin}
+\code{@capacitor-community/bluetooth-le} \cite{capacitorble2024}.
 
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{\textit{Stack} principal e justificativa}
     \label{tab:stack}
@@ -110,35 +75,19 @@ Tabela~\ref{tab:stack} resume as escolhas e as razões.
     \par\small Fonte: autoria própria.
 \end{table}
 
-Go foi escolhido pelo modelo de concorrência e pela possibilidade de gerar um
-executável único com o \textit{backend} embutido. O argumento não é ``baixo
-consumo de memória'', que não foi medido neste trabalho, mas a adequação da
-linguagem a um processo que mantém conexões BLE, um laço de simulação e
-operações de arquivo no mesmo binário. Wails foi escolhido porque permite
-reutilizar a interface web e expor métodos Go sem exigir um servidor HTTP
-separado; a aplicação desktop é um processo nativo com um WebView, não uma
-página aberta no navegador. A comparação com Electron e Tauri é discutida na
-Seção~\ref{sec:desktop-browser}.
-
-No Android, o Capacitor empacota os mesmos arquivos do \textit{frontend} e
-oferece acesso a APIs nativas por \textit{plugins}. O plugin
-\code{@capacitor-community/bluetooth-le} é usado para escanear, conectar,
-assinar notificações e escrever características BLE. O núcleo Go não está
-presente nesse processo. A consequência é uma arquitetura híbrida, com duas
-formas de execução: no desktop, o \textit{frontend} conversa com Go; no
-Android, o \textit{frontend} conversa diretamente com o hardware e calcula a
-física em JavaScript.
-
-\section{Clean Architecture e Ports \& Adapters}
+\section{Camadas}
 \label{sec:principios}
 
 O sistema segue a regra das dependências da \textit{Clean Architecture}
-\cite{martin2017clean} e a ideia de portas e adaptadores: o domínio declara o
-que precisa, e a infraestrutura implementa. A Figura~\ref{fig:arquitetura}
-mostra a organização adotada. As setas indicam dependências de código e de
-chamada, não fluxo de dados em tempo de execução.
+\cite{martin2017clean} com portas e adaptadores: o domínio declara o que precisa
+e a infraestrutura implementa (Figura~\ref{fig:arquitetura}). A interface não
+importa pacotes Go: chama métodos expostos pelo Wails e recebe eventos. O
+\code{app.go} orquestra a sessão, o rolo, o FIT e a persistência. O domínio
+contém entidades e contratos, como a porta do rolo e as interfaces de
+repositório, e os adaptadores concretos ficam nos pacotes de serviço e de
+repositório.
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
     \centering
     \caption{Arquitetura geral de componentes}
     \label{fig:arquitetura}
@@ -147,86 +96,44 @@ chamada, não fluxo de dados em tempo de execução.
     \par\small Fonte: autoria própria.
 \end{figure}
 
-A camada de apresentação não importa pacotes Go: ela chama métodos expostos
-pelo Wails e recebe eventos. A camada de aplicação, representada principalmente
-por \code{app.go}, orquestra o ciclo de sessão, o controle do rolo, a
-geração do FIT e a persistência. O domínio contém entidades e contratos, como
-a porta do rolo, as interfaces de repositório e o serviço de GPX. Os
-adaptadores concretos ficam nos pacotes de serviço e de repositório.
+A aplicação da regra é pragmática. A fachada de armazenamento instancia
+repositórios SQLite concretos, as entidades carregam \textit{tags} de ORM e de
+JSON e o \code{app.go} concentra orquestração que, em uma arquitetura mais
+estrita, estaria em casos de uso menores. Ainda assim, o domínio não importa
+GORM, Wails, TinyGo ou SQLite.
 
-A aderência é pragmática, não dogmática. A fachada de armazenamento instancia
-repositórios SQLite concretos; as entidades carregam tags de ORM e de JSON; e
-\code{app.go} concentra orquestração que, em uma arquitetura mais estrita,
-estaria distribuída em casos de uso menores. Essas concessões reduzem a pureza,
-mas não eliminam a direção das dependências: o domínio não importa GORM, Wails,
-TinyGo ou SQLite. O que existe é uma arquitetura orientada por portas, com
-pontos de vazamento conhecidos.
-
-\section{Topologia de componentes}
+\section{Componentes}
 \label{sec:topologia}
 
-A Tabela~\ref{tab:componentes} descreve os componentes principais e suas
-responsabilidades. A divisão não corresponde a serviços independentes: é um
-monólito modular executado em um único processo no desktop.
+A Figura~\ref{fig:componentes} mostra os componentes do \textit{desktop} e os
+fluxos entre eles. Trata-se de um monólito modular em um único processo, e não
+de serviços independentes. O orquestrador recebe as chamadas da interface pelo
+Wails, inicia a sessão, recebe a telemetria do serviço BLE e grava atividades
+pela fachada de armazenamento. O laço da sessão consulta o motor físico e envia
+ao rolo a inclinação ou a potência-alvo. Na interface, o
+\code{TelemetryEventBus} distribui cada amostra aos módulos de HUD, mapa,
+treino, desafios e resumo, que não se conhecem entre si.
 
-\begin{table}[htbp]
+\begin{figure}[htb]
     \centering
-    \caption{Componentes principais e responsabilidades}
-    \label{tab:componentes}
-    \small
-    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}
-        >{\raggedright\arraybackslash}p{5.6cm}
-        >{\raggedright\arraybackslash}p{4.8cm}@{}}
-        \toprule
-        \textbf{Componente} & \textbf{Responsabilidade} & \textbf{Depende de} \\
-        \midrule
-        \code{app.go} & Fachada da aplicação; ciclo de sessão; treino;
-        recuperação; exportação & Domínio, serviços e repositórios \\
-        \code{frontend/src} & HUD, mapa, gráficos, formulários e barramento de
-        eventos & Wails (desktop) ou Capacitor (Android) \\
-        \code{internal/domain} & Entidades, interfaces de repositório e porta
-        do rolo & Nada de infraestrutura \\
-        \code{service/ble} & Descoberta, conexão, notificações e
-        comandos FTMS/FE-C & TinyGo Bluetooth e \code{fec} \\
-        \code{service/sim} & Solução da equação de potência &
-        Parâmetros fixos e dados de entrada \\
-        \code{service/gpx} & Leitura, distância, suavização e consulta
-        por distância & Biblioteca GPX \\
-        \code{service/fit} & Registro de amostras, métricas e
-        exportação FIT & \code{muktihari/fit} \\
-        \code{repository/sqlite} & Persistência de perfis,
-        atividades, recordes, eventos, componentes e IA & SQLite/GORM \\
-        \code{StorageFacade} & API única de armazenamento e troca de banco por
-        perfil & Repositórios SQLite \\
-        \bottomrule
-    \end{tabular}
-    \vspace{0.2cm}
+    \caption{Componentes e fluxos do \argus{} no \textit{desktop}}
+    \label{fig:componentes}
+    \resizebox{\textwidth}{!}{\input{figuras/diagrama-componentes}}
+    \vspace{0.1cm}
     \par\small Fonte: autoria própria.
-\end{table}
+\end{figure}
 
-O \textit{frontend} é dividido em módulos de responsabilidade única:
-
-\begin{itemize}
-    \item \code{UIManager}: coordena a interface e assina telemetria;
-    \item \code{MapController}: cuida do mapa e da posição;
-    \item \code{WorkoutController}: executa planos;
-    \item \code{ChallengeController}: trata eventos;
-    \item \code{SummaryController}: apresenta o resumo;
-    \item \code{AIChatController}: conversa com o assistente;
-    \item \code{CapacitorBluetoothService}: implementa BLE no Android.
-\end{itemize}
-
-\noindent O \code{TelemetryEventBus} é o ponto comum: o produtor publica, os
-módulos assinam e nenhum precisa conhecer os demais.
-
-\section{Persistência e modelo de dados}
+\section{Persistência}
 \label{sec:persistencia}
 
-A persistência usa SQLite por meio do GORM \cite{sqlite2024,gorm2024}. O
-sistema mantém três bancos com papéis distintos, conforme a
-Tabela~\ref{tab:bancos}.
+A persistência usa SQLite com GORM \cite{sqlite2024,gorm2024}, em três bancos
+(Tabela~\ref{tab:bancos}). O banco por perfil isola os dados de cada usuário: ao
+trocar de conta, a fachada fecha a conexão anterior e abre o arquivo
+correspondente. Os arquivos \texttt{.FIT}, os \textit{snapshots} de recuperação
+e os ZWO gerados pela IA ficam em diretórios próprios. O FIT é o artefato
+interoperável; o SQLite é o índice local para consulta e análise.
 
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{Bancos SQLite e conteúdo}
     \label{tab:bancos}
@@ -250,57 +157,27 @@ Tabela~\ref{tab:bancos}.
     \code{internal/repository/sqlite/connection.go}.
 \end{table}
 
-O banco por perfil é a principal forma de isolamento. Ao trocar de conta, a
-fachada fecha a conexão anterior e abre o arquivo correspondente; as consultas
-de atividades, recordes e metas passam a operar sobre o novo banco. O banco
-mestre guarda apenas o índice de contas; o banco de eventos é compartilhado
-porque as classificações são globais no dispositivo.
+O modelo tem limites declarados. As tabelas são criadas por \code{AutoMigrate},
+sem migrações versionadas. Não há criptografia em repouso: os \textit{tokens} do
+Strava e a chave do Intervals.icu ficam no SQLite, protegidos só pelas
+permissões do sistema operacional. Os perfis locais não têm senha e não são uma
+fronteira de segurança em um computador compartilhado.
 
-O modelo tem limites claros. As tabelas são criadas por \code{AutoMigrate} na
-abertura do banco, sem migrações versionadas; uma mudança de esquema depende do
-comportamento do ORM. Os caminhos são relativos ao diretório de trabalho, o que
-exige que a instalação seja gravável. Não há criptografia em repouso: os tokens
-do Strava e a chave do Intervals.icu ficam no SQLite local, protegidos apenas
-pelas permissões do sistema operacional. O perfil local não é uma fronteira de
-segurança: em um computador compartilhado, qualquer pessoa com acesso ao
-arquivo pode abrir o banco. Essas são decisões compatíveis com um aplicativo
-pessoal, mas precisam ser declaradas.
-
-Além do SQLite, o sistema grava arquivos \texttt{.FIT} no diretório
-\code{workouts}, snapshots de recuperação em \code{workouts/.recovery} e
-arquivos ZWO gerados pela IA. O GPX é lido do sistema de arquivos e não é
-persistido como registro de banco; o nome do arquivo é associado à atividade.
-Essa separação entre banco e arquivos é intencional: o FIT é o artefato
-interoperável, e o SQLite é o índice local para consulta e análise.
-
-\section{Abstração do rolo e modos de controle}
+\section{Abstração do rolo}
 \label{sec:treinador}
 
 A porta \code{TrainerService} define conexão, assinatura de telemetria, envio de
-inclinação, envio de potência alvo, troca de modo e desconexão. Há três
-implementações: o serviço BLE real, o rolo virtual e o \textit{mock} de
-testes. O restante do sistema não sabe se o transporte é FTMS, FE-C sobre BLE
-ou uma simulação.
+inclinação ou de potência-alvo, troca de modo e desconexão, com três
+implementações: o serviço BLE real, o rolo virtual e o \textit{mock} de testes.
+No \textit{desktop}, o serviço real descobre os serviços do dispositivo e usa as
+páginas FE-C 49 e 51 ou o ponto de controle FTMS, conforme o que encontrar. O
+controle FE-C repete o último comando a cada segundo e reenvia quando a
+inclinação muda de forma significativa, uma maneira simples de tolerar perda de
+pacotes. As respostas do ponto de controle FTMS não são tratadas: o código
+assume que o comando foi aceito. A Tabela~\ref{tab:modos-treinador} resume os
+modos de operação.
 
-No desktop, o serviço real procura o dispositivo por endereço, descobre os
-serviços e assina as características disponíveis. Se encontrar FE-C, usa as
-páginas 49 e 51; se encontrar FTMS, usa o ponto de controle com os opcodes
-\texttt{0x03} (inclinação) e \texttt{0x05} (potência alvo). O modo ERG ignora
-comandos de inclinação; o modo SIM ignora potência alvo. O controle FE-C repete
-o último comando a cada segundo e também envia uma atualização quando a
-inclinação muda de forma significativa. Essa repetição é uma forma simples de
-tolerar perda de pacotes, não um protocolo de confirmação.
-
-A implementação tem limites que a arquitetura não resolve. A configuração de
-usuário FE-C é enviada com valores fixos, não com o peso do perfil. Não há
-tratamento explícito das indicações de resposta do ponto de controle FTMS; o
-código envia o comando e assume que o equipamento o aceitou. A resposta
-dinâmica do rolo, o atraso do freio e a calibração não são modelados. O
-adaptador abstrai o protocolo, mas não transforma todos os rolos em
-dispositivos equivalentes. O Capítulo~\ref{cap:resultados} registra a
-diversidade de hardware como limitação.
-
-\begin{table}[htbp]
+\begin{table}[htb]
     \centering
     \caption{Modos de operação do rolo}
     \label{tab:modos-treinador}
@@ -327,50 +204,38 @@ diversidade de hardware como limitação.
 \section{Fluxo de telemetria}
 \label{sec:diagrama-telemetria}
 
-O fluxo de telemetria é orientado a eventos. O sensor publica uma notificação
-BLE; o serviço de BLE converte os bytes em uma estrutura de telemetria e a
-envia por um canal Go; o laço da sessão atualiza potência, cadência,
-frequência cardíaca, posição na rota, velocidade e distância; o resultado é
-registrado no FIT, no snapshot de recuperação e emitido ao \textit{frontend}
-pelo Wails. No \textit{frontend}, o evento é publicado no
-\code{TelemetryEventBus}, e HUD, gráficos e mapa atualizam.
+O fluxo de telemetria é orientado a eventos (Figura~\ref{fig:telemetria}). O
+sensor publica uma notificação BLE; o serviço converte os bytes e os envia por um
+canal Go; o laço da sessão atualiza a posição na rota, a velocidade e a
+distância; o resultado é gravado no FIT e no \textit{snapshot} de recuperação e
+emitido à interface pelo Wails. A chegada dos dados é ditada pelos sensores,
+cerca de três notificações por segundo no piloto, e não pela taxa de atualização
+da tela. O FIT guarda uma amostra por notificação; as métricas usam vetores
+reamostrados a \SI{1}{\hertz}.
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
     \centering
     \caption{Fluxo de telemetria entre sensor, núcleo e interface}
     \label{fig:telemetria}
-    \input{figuras/diagrama-telemetria}
+    \resizebox{\textwidth}{!}{\input{figuras/diagrama-telemetria}}
     \vspace{0.1cm}
     \par\small Fonte: autoria própria.
 \end{figure}
 
-A Figura~\ref{fig:telemetria} não representa uma taxa fixa de 60 quadros por
-segundo. A chegada dos dados é determinada pelo sensor; o intervalo entre
-notificações é usado para integrar a distância; o HUD é atualizado a cada
-evento; e o mapa limita as atualizações de posição e usa animação de câmera
-para suavizar o movimento. A fluidez visual não é a taxa de aquisição. Essa
-distinção evita uma afirmação comum e incorreta: a de que a telemetria chega a
-60 Hz porque a tela é atualizada a 60 Hz.
-
-O FIT registra uma amostra por notificação, preservando o sinal como chegou.
-As métricas, por outro lado, são calculadas sobre \code{sessionPowerData} e
-\code{sessionHRData}, que recebem uma entrada por segundo de tempo ativo: um
-componente de reamostragem agrupa as notificações de cada segundo e entrega a
-média. Nos arquivos do piloto, a taxa de chegada foi de cerca de três
-notificações por segundo, o que torna essa camada necessária.
-
-\section{Arquitetura móvel}
+\section{Versão móvel}
 \label{sec:arquitetura-mobile}
 
-No Android, o aplicativo é um WebView Capacitor com o mesmo \textit{frontend}
-e um plugin BLE nativo. Não há processo Go, banco SQLite, exportação FIT ou
-histórico de atividades nesse modo. O que existe é uma sessão ao vivo:
-importação de GPX no navegador, cálculo de inclinação e velocidade em
-JavaScript, conexão com o rolo por FE-C sobre BLE, leitura de potência e
-frequência cardíaca, HUD e resumo de tela. A Figura~\ref{fig:screenshot-mobile}
-mostra o HUD em modo paisagem.
+No Android, o aplicativo é um WebView do Capacitor com a mesma interface e um
+\textit{plugin} BLE nativo, sem processo Go, SQLite, FIT ou histórico. O que
+existe é uma sessão ao vivo: importação do GPX, inclinação e velocidade
+calculadas em JavaScript, conexão com o rolo por FE-C sobre BLE, potência e FC,
+HUD e resumo (Figura~\ref{fig:screenshot-mobile}). A física móvel é uma
+reimplementação, e não um porte: usa Newton--Raphson, $C_{rr} = 0{,}004$ e
+$\eta = 0{,}97$, enquanto o \textit{desktop} usa bisseção, $0{,}005$ e $0{,}96$.
+Por isso não se pode afirmar que as duas plataformas executam o mesmo modelo. O
+estado de cada plataforma aparece na Tabela~\ref{tab:plataformas}.
 
-\begin{figure}[htbp]
+\begin{figure}[htb]
     \centering
     \includegraphics[width=0.85\textwidth]{figuras/screenshot-10-mobile}
     \caption{Aplicativo Android: HUD de simulação em modo \textit{landscape}}
@@ -378,82 +243,19 @@ mostra o HUD em modo paisagem.
     \small Fonte: autoria própria.
 \end{figure}
 
-A física móvel é uma reimplementação, não um porte do motor Go. O código
-JavaScript usa Newton--Raphson, coeficiente de rolamento 0,004 e eficiência de
-transmissão 0,97; o desktop usa bisseção, coeficiente 0,005 e eficiência 0,96.
-O parser GPX móvel usa distância horizontal e uma janela de suavização menor.
-Essas diferenças são visíveis em uma comparação lado a lado e impedem afirmar
-que as duas plataformas executam o mesmo modelo. O que é compartilhado é a
-interface, a intenção de simulação e o formato de percurso; o núcleo de cálculo
-é distinto.
-
-O modo móvel também não oferece o rolo virtual, os testes de aptidão, a
-exportação FIT, o histórico, o Strava ou o Intervals.icu. O código exibe um
-aviso explícito de que a versão móvel suporta métricas ao vivo e que o
-salvamento FIT está disponível no desktop. A arquitetura móvel é, portanto, um
-modo complementar de sessão, não uma paridade funcional. A palavra
-``multiplataforma'' no título se sustenta pela execução em Windows, Linux e
-Android; ela não promete que todos os recursos existam em todas as plataformas.
-
-O projeto iOS/iPadOS existe na estrutura Capacitor, mas não foi compilado,
-assinado ou executado neste trabalho. O layout para tablet Android foi
-projetado com \textit{breakpoints}, mas não foi testado em dispositivo físico.
-macOS é compilável pelo Wails, mas não foi validado. A
-Tabela~\ref{tab:plataformas-arquitetura} separa o que é decisão de projeto do
-que é evidência de execução.
-
-\begin{table}[htbp]
-    \centering
-    \caption{Status arquitetural das plataformas}
-    \label{tab:plataformas-arquitetura}
-    \small
-    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.8cm}
-        >{\raggedright\arraybackslash}p{5.2cm}
-        >{\raggedright\arraybackslash}p{4.0cm}@{}}
-        \toprule
-        \textbf{Plataforma} & \textbf{O que existe} & \textbf{Status} \\
-        \midrule
-        Windows e Linux & Wails, Go, BLE, SQLite, FIT e integrações &
-        Validado \\
-        Android & Capacitor, BLE nativo, GPX, física JS, sessão ao vivo &
-        Validado como modo ao vivo; sem FIT/histórico \\
-        iOS/iPadOS & Estrutura Capacitor preparada & Não compilado nem
-        validado \\
-        Tablet Android & Layout responsivo projetado & Não testado em
-        dispositivo \\
-        macOS & Projeto Wails e código portável & Não validado \\
-        \bottomrule
-    \end{tabular}
-    \vspace{0.2cm}
-    \par\small Fonte: autoria própria.
-\end{table}
-
-\section{Desktop, WebView e navegador}
+\section{\textit{Desktop}, WebView e navegador}
 \label{sec:desktop-browser}
 
-O \argus{} desktop não é uma aplicação web aberta no navegador. O Wails embute
-os arquivos do \textit{frontend} em um WebView do sistema e expõe métodos Go
-por uma ponte. Essa escolha traz três vantagens: acesso nativo a BLE e ao
-sistema de arquivos, persistência SQLite sem um servidor e distribuição em um
-executável. O custo é a dependência do WebView de cada sistema e a necessidade
-de manter uma ponte entre duas linguagens.
-
-Uma versão somente para navegador teria outras restrições. A Web Bluetooth API
-está disponível em navegadores baseados em Chromium, exige contexto seguro e
-um gesto do usuário, e não oferece a mesma liberdade de acesso em segundo
-plano. O armazenamento local do navegador não é equivalente a um arquivo
-SQLite gerenciado pelo aplicativo, e o acesso a arquivos GPX/FIT depende de
-seleção manual. Por outro lado, uma versão web teria instalação zero e
-atualização centralizada. O \argus{} não escolheu esse caminho porque o controle
-de hardware e o arquivo local são centrais para a proposta. A
-Tabela~\ref{tab:desktop-browser} resume a comparação.
-
-A escolha por Wails também poderia ser comparada a Electron e Tauri. Electron
-embutiria um runtime Node/Chromium adicional; Tauri usaria um núcleo Rust e um
-WebView. O \argus{} já tinha o núcleo em Go e uma biblioteca BLE nessa
-linguagem, de modo que Wails reduziu a distância entre o núcleo e a interface.
-Não foi realizado um comparativo de consumo de memória ou de tamanho de
-binário; a decisão é de adequação ao código existente, não de \textit{benchmark}.
+O \argus{} \textit{desktop} embute a interface em um WebView do sistema e expõe
+métodos Go por uma ponte. Isso dá acesso nativo ao BLE e aos arquivos,
+persistência sem servidor e distribuição em um executável, ao custo de depender
+do WebView de cada sistema. Uma versão só para navegador teria instalação zero,
+mas a Web Bluetooth API existe apenas em navegadores baseados em Chromium, exige
+gesto do usuário e restringe o segundo plano, e o acesso a arquivos dependeria de
+seleção manual (Tabela~\ref{tab:desktop-browser}). Entre os contêineres, o
+Electron embutiria um Chromium adicional e o Tauri usaria um núcleo em Rust;
+como o núcleo e a biblioteca BLE já estavam em Go, o Wails foi o caminho mais
+curto. Não foi feito comparativo de memória ou de tamanho do binário.
 
 \begin{table}[H]
     \centering
@@ -481,55 +283,19 @@ binário; a decisão é de adequação ao código existente, não de \textit{ben
     \par\small Fonte: autoria própria.
 \end{table}
 
-\section{Segurança, privacidade e \textit{local-first}}
-\label{sec:seguranca}
-
-O modelo de segurança é o de uma aplicação pessoal local. Não há conta remota
-obrigatória, servidor de autenticação ou banco central. Os dados de treino ficam
-no SQLite do dispositivo; as integrações com Strava e Intervals.icu são opcionais
-e usam OAuth ou chave de API fornecida pelo usuário. O assistente de IA acessa
-um Ollama local em \code{127.0.0.1:11434}. Os \textit{tiles} do mapa e as APIs
-externas são as principais saídas de rede.
-
-Essa arquitetura reduz a exposição, mas não elimina riscos. Os tokens e a chave
-de API ficam em texto simples no SQLite; não há criptografia em repouso nem
-\textit{keyring} do sistema. As permissões do arquivo dependem do sistema
-operacional e do diretório de instalação. Os perfis locais não são contas
-protegidas por senha; a troca de perfil é uma conveniência, não um controle de
-acesso. Em um computador compartilhado, outra pessoa com acesso ao mesmo
-usuário do sistema pode ler os dados. O mapa depende de um serviço remoto de
-tiles; a expressão ``local-first'' se aplica ao dado e ao processamento, não à
-visualização completa.
-
-O trabalho não implementa \textit{backup} automático, sincronização entre
-dispositivos, resolução de conflitos ou criptografia ponta a ponta. Essas
-funções seriam necessárias para um uso multiusuário ou corporativo; para o
-escopo atual, a prioridade foi manter o dado sob controle do usuário e evitar
-dependência de nuvem. A Seção~\ref{sec:limitacoes-resultados} retoma essas
-ausências como limitações.
-
 \section{Decisões e compensações}
 \label{sec:tradeoffs}
+\label{sec:seguranca}
 
-A Tabela~\ref{tab:adr} registra as decisões arquiteturais mais relevantes no
-formato de decisão, justificativa e consequência. Ela não substitui os
-registros de \textit{commit}, mas dá ao leitor uma visão compacta do raciocínio.
-
-A decisão mais custosa é a duplicação da física e do parser GPX no Android.
-Ela foi aceita porque o Capacitor não executa Go e porque portar o núcleo Go
-para WebAssembly exigiria uma cadeia de compilação e uma ponte adicionais que
-não estavam no escopo. O resultado é uma plataforma móvel funcional para sessão
-ao vivo, mas não equivalente ao desktop. A alternativa ``um único núcleo em
-todas as plataformas'' continua sendo o caminho mais coerente para trabalhos
-futuros, seja por WebAssembly, seja por um \textit{backend} embarcado.
-
-A ausência de um servidor próprio também é uma escolha, não uma falha. Um
-servidor permitiria sincronização, contas e comparação entre atletas, mas
-introduziria custo operacional, autenticação, LGPD e disponibilidade. Para um
-artefato de TCC com foco em percurso e dado local, o monólito modular é
-suficiente e mais fácil de auditar. O limite aparece quando o uso cresce: o
-SQLite por dispositivo não resolve colaboração, e o upload manual não substitui
-uma fila de sincronização.
+A Tabela~\ref{tab:adr} registra as decisões mais relevantes. A mais custosa é a
+duplicação da física e do GPX no Android, aceita porque o Capacitor não executa
+Go e porque compilar o núcleo para WebAssembly estava fora do escopo. Um único
+núcleo para todas as plataformas continua sendo o caminho para trabalhos
+futuros. A ausência de servidor próprio também é uma escolha: um servidor
+permitiria sincronização e contas, mas traria custo operacional, autenticação e
+obrigações da LGPD. Como consequência, não há \textit{backup} automático,
+sincronização entre dispositivos nem criptografia, limitações retomadas na
+Seção~\ref{sec:limitacoes-resultados}.
 
 \begin{table}[H]
     \centering
@@ -565,16 +331,3 @@ uma fila de sincronização.
     \vspace{0.2cm}
     \par\small Fonte: autoria própria.
 \end{table}
-
-\section{Síntese do capítulo}
-\label{sec:sintese-arquitetura}
-
-A arquitetura do \argus{} é uma arquitetura de compromissos explícitos. O
-desktop concentra o núcleo Go, a persistência, a exportação e as integrações; o
-Android oferece um modo de sessão ao vivo com física e GPX próprios; a interface
-é compartilhada, mas o núcleo não é. A separação em portas e adaptadores
-permitiu trocar rolo, repositório e transporte, mas não eliminou a
-dependência de SQLite na fachada nem a concentração de orquestração em
-\code{app.go}. O capítulo seguinte mostra como essas decisões aparecem no
-código e quais são as consequências práticas para a sessão, a exportação e a
-análise.
