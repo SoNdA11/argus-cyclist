@@ -509,15 +509,28 @@ function eventButton(icon, label) {
     return `${icon}<span>${label}</span>`;
 }
 
+// Shown while the backend restores a BLE link the device dropped. The device
+// still counts as connected, so the buttons keep offering "disconnect".
+const TRAINER_RECONNECTING = "Reconnecting...";
+const HR_CONNECTED = "HR Monitor Connected";
+const HR_RECONNECTING = "Reconnecting HR...";
+const LINK_WARN_COLOR = "#f59e0b";
+
 function getTrainerStateLabel(state) {
     if (!state?.trainer_connected) return "Disconnected";
-    return state.trainer_kind === 'virtual' ? "Simulator Active" : "Trainer Connected";
+    if (state.trainer_kind === 'virtual') return "Simulator Active";
+    return state.trainer_reconnecting ? TRAINER_RECONNECTING : "Trainer Connected";
+}
+
+function isTrainerConnectedLabel(text) {
+    return text === "Trainer Connected" || text === TRAINER_RECONNECTING;
 }
 
 const EVENT_TRAINER_TEXT = {
     'Disconnected': 'Desconectado',
     'Simulator Active': 'Simulador ativo',
     'Trainer Connected': 'Rolo conectado',
+    [TRAINER_RECONNECTING]: 'Reconectando rolo...',
     'Scanning...': 'Procurando rolo...',
     'Select a device': 'Escolha o rolo',
     'No devices found': 'Nenhum rolo encontrado',
@@ -555,7 +568,9 @@ function renderTrainerUIState(state) {
     const label = getTrainerStateLabel(state);
     const equip = document.getElementById('eventEquip');
     if (equip) equip.dataset.state = !state?.trainer_connected ? 'off' : state.trainer_kind === 'virtual' ? 'virtual' : 'real';
-    const color = !state?.trainer_connected ? "" : state.trainer_kind === 'virtual' ? "#00ADD8" : "var(--argus-safe)";
+    const color = !state?.trainer_connected ? ""
+        : state.trainer_kind === 'virtual' ? "#00ADD8"
+        : state.trainer_reconnecting ? LINK_WARN_COLOR : "var(--argus-safe)";
     setTrainerStatusForAll(label, color);
 
     trainerUIs.forEach((uiSet) => {
@@ -791,7 +806,7 @@ document.getElementById('btnConnTrainer').addEventListener('click', async () => 
 
     // --- MODO DESKTOP (Wails) ---
     if (!Capacitor.isNativePlatform() && window.go && window.go.main) {
-        if (status.innerText === "Trainer Connected") {
+        if (isTrainerConnectedLabel(status.innerText)) {
             await window.go.main.App.DisconnectTrainer();
             status.innerText = "Disconnected"; status.style.color = "";
             btnReal.innerHTML = svgIcons.bt; btnReal.classList.add('hidden');
@@ -905,7 +920,7 @@ document.getElementById('btnConnHR').addEventListener('click', async () => {
 
     // --- DESKTOP MODE ---
     if (!Capacitor.isNativePlatform() && window.go && window.go.main) {
-        if (status.innerText === "HR Monitor Connected" || status.innerText === "Connected") {
+        if ([HR_CONNECTED, HR_RECONNECTING, "Connected"].includes(status.innerText)) {
             await window.go.main.App.DisconnectHeartRate();
             status.innerText = "Disconnected"; status.style.color = "";
             btnReal.innerHTML = svgIcons.bt; btnReal.classList.add('hidden');
@@ -1932,6 +1947,23 @@ if (window.runtime && !Capacitor.isNativePlatform()) {
         }
 
         refreshTrainerConnectionState();
+    });
+
+    // A device dropped its link (lost) or came back (restored). The backend
+    // reconnects on its own; here we only tell the operator what is going on.
+    window.runtime.EventsOn("ble_link", (ev) => {
+        const lost = ev?.state === 'lost';
+        if (ev?.device === 'trainer') {
+            refreshTrainerConnectionState();
+            window.ui?.showToast(lost ? "Trainer signal lost - reconnecting..." : "Trainer reconnected", lost ? 6000 : 3000);
+        } else if (ev?.device === 'hr') {
+            const status = document.getElementById('statusHR');
+            if (status) {
+                status.innerText = lost ? HR_RECONNECTING : HR_CONNECTED;
+                status.style.color = lost ? LINK_WARN_COLOR : "var(--argus-safe)";
+            }
+            window.ui?.showToast(lost ? "HR monitor signal lost - reconnecting..." : "HR monitor reconnected", 3000);
+        }
     });
 
     window.runtime.EventsOn("status_change", (status) => {
