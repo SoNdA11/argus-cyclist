@@ -182,6 +182,10 @@ export function GetDeviceConnectionState() {
   return window['go']['main']['App']['GetDeviceConnectionState']();
 }
 
+export function GetDiscordPresenceStatus() {
+  return window['go']['main']['App']['GetDiscordPresenceStatus']();
+}
+
 export function GetElevationProfile() {
   return window['go']['main']['App']['GetElevationProfile']();
 }
@@ -328,6 +332,10 @@ export function SetBuiltInWorkout(arg1) {
 
 export function SetDirectGrade(arg1) {
   return window['go']['main']['App']['SetDirectGrade'](arg1);
+}
+
+export function SetDiscordPresence(arg1) {
+  return window['go']['main']['App']['SetDiscordPresence'](arg1);
 }
 
 export function SetEventCourse(arg1) {

@@ -94,6 +94,8 @@ export function GetCustomGoals():Promise<Array<domain.CustomGoal>>;
 
 export function GetDeviceConnectionState():Promise<Record<string, any>>;
 
+export function GetDiscordPresenceStatus():Promise<string>;
+
 export function GetElevationProfile():Promise<Array<number>>;
 
 export function GetEventLeaderboard(arg1:string):Promise<Array<domain.EventRecord>>;
@@ -167,6 +169,8 @@ export function SelectProfileImage():Promise<string>;
 export function SetBuiltInWorkout(arg1:string):Promise<string>;
 
 export function SetDirectGrade(arg1:number):Promise<void>;
+
+export function SetDiscordPresence(arg1:boolean):Promise<string>;
 
 export function SetEventCourse(arg1:string):Promise<main.EventCourseInfo>;
 
