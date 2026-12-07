@@ -19,6 +19,8 @@ package ble
 import (
 	"argus-cyclist/internal/domain"
 	"argus-cyclist/internal/service/ble/fec"
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -56,30 +58,51 @@ type RealService struct {
 	enabled bool
 	enableM sync.Mutex
 
-	trainerDevice *bluetooth.Device
-	hrDevice      *bluetooth.Device
+	// scanMu serializes scans: BlueZ runs one discovery per adapter, and a
+	// background reconnect may need to scan while the user presses "Scan".
+	scanMu sync.Mutex
 
-	trainerPointChar *bluetooth.DeviceCharacteristic
-	fecWriteChar     *bluetooth.DeviceCharacteristic
+	// links reports connections dropped by the device or by the radio.
+	links *linkWatcher
+
+	// linkMu guards the connection state below.
+	linkMu            sync.Mutex
+	trainerDevice     *bluetooth.Device
+	hrDevice          *bluetooth.Device
+	trainerAddr       string
+	hrAddr            string
+	trainerSubscribed bool // Prevents registering the same connection twice
+	hrSubscribed      bool
+	// dataChan is the telemetry channel from the last SubscribeStats; a
+	// restored link is subscribed to it again so the session keeps flowing.
+	dataChan        chan domain.Telemetry
+	reconnectCancel map[domain.LinkDevice]context.CancelFunc
+	linkHandler     func(domain.LinkDevice, domain.LinkState)
 
 	lastCrankRevs  uint16
 	lastCrankTime  uint16
 	firstCrankRead bool
 
-	isFEC       bool
-	currentMode string // "SIM" ou "ERG"
-
-	// Locks to prevent the same device from being registered twice
-	trainerSubscribed bool
-	hrSubscribed      bool
-
-	// FEC Loop Control
-	targetPower  float64
-	targetGrade  float64
-	controlMutex sync.Mutex
-	stopControl  chan struct{}
-	isReady      bool
+	// controlMutex guards the trainer control state below.
+	controlMutex     sync.Mutex
+	isFEC            bool
+	currentMode      string // "SIM" or "ERG"
+	targetPower      float64
+	targetGrade      float64
+	trainerPointChar *bluetooth.DeviceCharacteristic
+	fecWriteChar     *bluetooth.DeviceCharacteristic
+	isReady          bool
+	// controlCancel stops the FE-C control loop of the current connection.
+	controlCancel context.CancelFunc
 }
+
+const (
+	connectScanTimeout   = 15 * time.Second
+	reconnectScanTimeout = 10 * time.Second
+	reconnectMaxBackoff  = 10 * time.Second
+)
+
+var errDeviceNotFound = errors.New("device not found in the area")
 
 func (s *RealService) enableAdapter() error {
 	s.enableM.Lock()
@@ -118,12 +141,83 @@ func scanDisplayName(result bluetooth.ScanResult) string {
 
 func NewRealService() domain.TrainerService {
 	return &RealService{
-		adapter:        bluetooth.DefaultAdapter,
-		firstCrankRead: true,
-		currentMode:    "SIM",
-		stopControl:    make(chan struct{}),
+		adapter:         bluetooth.DefaultAdapter,
+		links:           defaultLinkWatcher(),
+		firstCrankRead:  true,
+		currentMode:     "SIM",
+		reconnectCancel: make(map[domain.LinkDevice]context.CancelFunc),
 	}
 }
+
+// SetLinkHandler registers the callback for dropped and restored links.
+func (s *RealService) SetLinkHandler(handler func(domain.LinkDevice, domain.LinkState)) {
+	s.linkMu.Lock()
+	s.linkHandler = handler
+	s.linkMu.Unlock()
+}
+
+// findDevice scans until the device with macAddress advertises, the timeout
+// expires or ctx is cancelled.
+func (s *RealService) findDevice(ctx context.Context, macAddress string, timeout time.Duration) (bluetooth.ScanResult, error) {
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
+
+	target := normalizeAddr(macAddress)
+	found := make(chan bluetooth.ScanResult, 1)
+	scanDone := make(chan error, 1)
+
+	go func() {
+		scanDone <- s.adapter.Scan(func(adapter *bluetooth.Adapter, result bluetooth.ScanResult) {
+			if normalizeAddr(result.Address.String()) == target {
+				adapter.StopScan()
+				select {
+				case found <- result:
+				default:
+				}
+			}
+		})
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	select {
+	case result := <-found:
+		s.waitScanEnd(scanDone)
+		return result, nil
+	case err := <-scanDone:
+		// The scan can end right after delivering the device.
+		select {
+		case result := <-found:
+			return result, nil
+		default:
+		}
+		if err == nil {
+			err = errDeviceNotFound
+		}
+		return bluetooth.ScanResult{}, fmt.Errorf("scan error: %w", err)
+	case <-timer.C:
+		s.adapter.StopScan()
+		s.waitScanEnd(scanDone)
+		return bluetooth.ScanResult{}, errDeviceNotFound
+	case <-ctx.Done():
+		s.adapter.StopScan()
+		s.waitScanEnd(scanDone)
+		return bluetooth.ScanResult{}, ctx.Err()
+	}
+}
+
+// waitScanEnd waits for Scan to return so the next scan does not overlap it.
+func (s *RealService) waitScanEnd(scanDone <-chan error) {
+	select {
+	case <-scanDone:
+	case <-time.After(2 * time.Second):
+		// StopScan may have run before Scan started; stop it again.
+		s.adapter.StopScan()
+		fmt.Println("[BLE] Warning: scan did not terminate 2s after StopScan")
+	}
+}
+
 func (s *RealService) ConnectTrainer(macAddress string, onStatus func(string, string)) error {
 	if err := s.enableAdapter(); err != nil {
 		return fmt.Errorf("bluetooth error: %w", err)
@@ -132,45 +226,24 @@ func (s *RealService) ConnectTrainer(macAddress string, onStatus func(string, st
 	onStatus("SCAN_TRAINER", "Searching for selected Trainer...")
 	fmt.Printf("Looking for the device: %s\n", macAddress)
 
-	ch := make(chan bluetooth.ScanResult, 1)
-
-	go func() {
-		err := s.adapter.Scan(func(adapter *bluetooth.Adapter, result bluetooth.ScanResult) {
-			if result.Address.String() == macAddress {
-				adapter.StopScan()
-				select {
-				case ch <- result:
-				default:
-				}
-			}
-		})
-		if err != nil {
-			fmt.Println("Scan error:", err)
+	result, err := s.findDevice(context.Background(), macAddress, connectScanTimeout)
+	if err != nil {
+		if errors.Is(err, errDeviceNotFound) {
+			return fmt.Errorf("Timeout: trainer not found in the area")
 		}
-	}()
-
-	select {
-	case result := <-ch:
-		onStatus("CONNECTING_TRAINER", "Connecting to: "+result.LocalName())
-
-		deviceStruct, err := s.adapter.Connect(result.Address, bluetooth.ConnectionParams{})
-		if err != nil {
-			return fmt.Errorf("connection error: %w", err)
-		}
-
-		ptr := new(bluetooth.Device)
-		*ptr = deviceStruct
-		s.trainerDevice = ptr
-		s.firstCrankRead = true
-
-		fmt.Println("[BLE] Trainer Connected.")
-		onStatus("TRAINER_CONNECTED", "Trainer Connected")
-		return nil
-
-	case <-time.After(15 * time.Second):
-		s.adapter.StopScan()
-		return fmt.Errorf("Timeout: trainer not found in the area")
+		return err
 	}
+
+	onStatus("CONNECTING_TRAINER", "Connecting to: "+result.LocalName())
+	device, err := s.adapter.Connect(result.Address, bluetooth.ConnectionParams{})
+	if err != nil {
+		return fmt.Errorf("connection error: %w", err)
+	}
+	s.attach(domain.LinkDeviceTrainer, macAddress, device)
+
+	fmt.Println("[BLE] Trainer Connected.")
+	onStatus("TRAINER_CONNECTED", "Trainer Connected")
+	return nil
 }
 
 func (s *RealService) ConnectHR(macAddress string, onStatus func(string, string)) error {
@@ -181,179 +254,388 @@ func (s *RealService) ConnectHR(macAddress string, onStatus func(string, string)
 	onStatus("SCAN_HR", "Searching for selected HR...")
 	fmt.Printf("Looking for the HR: %s\n", macAddress)
 
-	ch := make(chan bluetooth.ScanResult)
-
-	go func() {
-		err := s.adapter.Scan(func(adapter *bluetooth.Adapter, result bluetooth.ScanResult) {
-			if result.Address.String() == macAddress {
-				adapter.StopScan()
-				ch <- result
-			}
-		})
-		if err != nil {
-			fmt.Println("HR scan error:", err)
+	result, err := s.findDevice(context.Background(), macAddress, connectScanTimeout)
+	if err != nil {
+		if errors.Is(err, errDeviceNotFound) {
+			return fmt.Errorf("Timeout: HR not found in the area.")
 		}
-	}()
+		return err
+	}
 
-	select {
-	case result := <-ch:
-		onStatus("CONNECTING_HR", "Connecting HR: "+result.LocalName())
+	onStatus("CONNECTING_HR", "Connecting HR: "+result.LocalName())
+	device, err := s.adapter.Connect(result.Address, bluetooth.ConnectionParams{})
+	if err != nil {
+		return fmt.Errorf("HR connection error: %w", err)
+	}
+	s.attach(domain.LinkDeviceHR, macAddress, device)
 
-		deviceStruct, err := s.adapter.Connect(result.Address, bluetooth.ConnectionParams{})
-		if err != nil {
-			return fmt.Errorf("HR connection error: %w", err)
-		}
+	fmt.Println("[BLE] HR Connected.")
+	onStatus("HR_CONNECTED", "HR Connected: "+result.LocalName())
+	return nil
+}
 
-		ptr := new(bluetooth.Device)
-		*ptr = deviceStruct
+// attach stores a fresh connection and starts watching it for drops.
+func (s *RealService) attach(role domain.LinkDevice, macAddress string, device bluetooth.Device) {
+	s.linkMu.Lock()
+	s.setDeviceLocked(role, macAddress, device, false)
+	s.linkMu.Unlock()
+	s.watchLink(role, macAddress)
+}
+
+// setDeviceLocked stores a connection; subscribed marks one the caller
+// subscribes right away. The caller holds linkMu.
+func (s *RealService) setDeviceLocked(role domain.LinkDevice, macAddress string, device bluetooth.Device, subscribed bool) {
+	ptr := new(bluetooth.Device)
+	*ptr = device
+	if role == domain.LinkDeviceTrainer {
+		s.trainerDevice = ptr
+		s.trainerAddr = macAddress
+		s.trainerSubscribed = subscribed
+		s.firstCrankRead = true
+	} else {
 		s.hrDevice = ptr
-
-		fmt.Println("[BLE] HR Connected.")
-		onStatus("HR_CONNECTED", "HR Connected: "+result.LocalName())
-		return nil
-
-	case <-time.After(15 * time.Second):
-		s.adapter.StopScan()
-		return fmt.Errorf("Timeout: HR not found in the area.")
+		s.hrAddr = macAddress
+		s.hrSubscribed = subscribed
 	}
 }
 
+func (s *RealService) watchLink(role domain.LinkDevice, macAddress string) {
+	s.links.watch(macAddress, func() { s.onLinkLost(role, macAddress) })
+}
+
 func (s *RealService) SubscribeStats(dataChan chan domain.Telemetry) error {
-	if s.trainerDevice == nil && s.hrDevice == nil {
+	s.linkMu.Lock()
+	s.dataChan = dataChan
+	trainer, hr := s.trainerDevice, s.hrDevice
+	reconnecting := len(s.reconnectCancel) > 0
+	subscribeTrainer := trainer != nil && !s.trainerSubscribed
+	subscribeHR := hr != nil && !s.hrSubscribed
+	if subscribeTrainer {
+		s.trainerSubscribed = true
+	}
+	if subscribeHR {
+		s.hrSubscribed = true
+	}
+	s.linkMu.Unlock()
+
+	// A device that is reconnecting is subscribed as soon as its link is back.
+	if trainer == nil && hr == nil && !reconnecting {
 		return fmt.Errorf("no device connected")
 	}
 
 	go func() {
-		// 1. TRAINER
-		if s.trainerDevice != nil && !s.trainerSubscribed {
-			s.trainerSubscribed = true
-			services, _ := s.trainerDevice.DiscoverServices(nil)
-			for _, service := range services {
-				chars, _ := service.DiscoverCharacteristics(nil)
-				for _, char := range chars {
-					uuid := char.UUID()
-
-					// FEC Data (Notify)
-					if uuid == CharFECRead || uuid == CharFECRead128 {
-						s.isFEC = true
-						char.EnableNotifications(func(buf []byte) {
-							p, c := fec.DecodeTrainerData(buf)
-							if p != -1 {
-								select {
-								case dataChan <- domain.Telemetry{
-									Power: p, Cadence: c, HeartRate: 0, Timestamp: time.Now(),
-								}:
-								default:
-								}
-							}
-						})
-					}
-
-					// FEC Control (Write)
-					if uuid == CharFECWrite || uuid == CharFECWrite128 {
-						c := char
-						s.fecWriteChar = &c
-						fmt.Println("[BLE] FEC Control Point Found.")
-
-						// Sequência de Inicialização do Auuki
-						go s.initializeFEC()
-					}
-
-					// Standard Power + Cadence
-					if uuid == CharCyclingPowerMeasure {
-						char.EnableNotifications(func(buf []byte) {
-							p, c := s.parseCyclingPower(buf)
-							select {
-							case dataChan <- domain.Telemetry{
-								Power: p, Cadence: c, HeartRate: 0, Timestamp: time.Now(),
-							}:
-							default:
-							}
-						})
-					}
-
-					// FTMS/CP Controls
-					if uuid == CharControlPoint || uuid == CharFTMSControl {
-						c := char
-						s.trainerPointChar = &c
-						s.trainerPointChar.WriteWithoutResponse([]byte{0x00})
-					}
-				}
-			}
+		if subscribeTrainer {
+			s.subscribeTrainer(trainer, dataChan)
 		}
-
-		// 2. HR
-		if s.hrDevice != nil && !s.hrSubscribed {
-			s.hrSubscribed = true
-			services, _ := s.hrDevice.DiscoverServices(nil)
-			for _, service := range services {
-				chars, _ := service.DiscoverCharacteristics(nil)
-				for _, char := range chars {
-					if char.UUID() == CharHeartRateMeasure {
-						char.EnableNotifications(func(buf []byte) {
-							hr := parseHR(buf)
-							select {
-							case dataChan <- domain.Telemetry{
-								Power: -1, HeartRate: hr, Timestamp: time.Now(),
-							}:
-							default:
-							}
-						})
-					}
-				}
-			}
+		if subscribeHR {
+			s.subscribeHR(hr, dataChan)
 		}
 	}()
 	return nil
 }
 
-func (s *RealService) initializeFEC() {
-	fmt.Println("[BLE] Initializing FEC Protocol...")
+// subscribeTrainer discovers the trainer services of one connection and
+// enables its telemetry notifications and control points.
+func (s *RealService) subscribeTrainer(device *bluetooth.Device, dataChan chan domain.Telemetry) {
+	services, _ := device.DiscoverServices(nil)
+	for _, service := range services {
+		chars, _ := service.DiscoverCharacteristics(nil)
+		for _, char := range chars {
+			uuid := char.UUID()
 
-	// 1. User Configuration (Página 55)
-	time.Sleep(1000 * time.Millisecond)
-	msgUser := fec.EncodeUserConfig(75.0, 10.0)
-	s.fecWriteChar.WriteWithoutResponse(msgUser)
-	fmt.Println("[BLE] FEC Step 1: User Config Sent.")
+			// FEC Data (Notify)
+			if uuid == CharFECRead || uuid == CharFECRead128 {
+				s.controlMutex.Lock()
+				s.isFEC = true
+				s.controlMutex.Unlock()
+				char.EnableNotifications(func(buf []byte) {
+					p, c := fec.DecodeTrainerData(buf)
+					if p != -1 {
+						select {
+						case dataChan <- domain.Telemetry{
+							Power: p, Cadence: c, HeartRate: 0, Timestamp: time.Now(),
+						}:
+						default:
+						}
+					}
+				})
+			}
 
-	time.Sleep(1000 * time.Millisecond)
-	msgWind := fec.EncodeWindResistance()
-	s.fecWriteChar.WriteWithoutResponse(msgWind)
-	fmt.Println("[BLE] FEC Step 2: Wind Resistance Sent.")
+			// FEC Control (Write)
+			if uuid == CharFECWrite || uuid == CharFECWrite128 {
+				c := char
+				s.controlMutex.Lock()
+				s.fecWriteChar = &c
+				s.controlMutex.Unlock()
+				fmt.Println("[BLE] FEC Control Point Found.")
 
-	s.isReady = true
-	fmt.Println("[BLE] FEC Protocol Ready.")
+				// Auuki initialization sequence
+				go s.initializeFEC(&c)
+			}
 
-	go s.runControlLoop()
+			// Standard Power + Cadence
+			if uuid == CharCyclingPowerMeasure {
+				char.EnableNotifications(func(buf []byte) {
+					p, c := s.parseCyclingPower(buf)
+					select {
+					case dataChan <- domain.Telemetry{
+						Power: p, Cadence: c, HeartRate: 0, Timestamp: time.Now(),
+					}:
+					default:
+					}
+				})
+			}
+
+			// FTMS/CP Controls
+			if uuid == CharControlPoint || uuid == CharFTMSControl {
+				c := char
+				s.controlMutex.Lock()
+				s.trainerPointChar = &c
+				s.controlMutex.Unlock()
+				c.WriteWithoutResponse([]byte{0x00})
+			}
+		}
+	}
 }
 
-func (s *RealService) runControlLoop() {
+// subscribeHR enables the heart rate notifications of one connection.
+func (s *RealService) subscribeHR(device *bluetooth.Device, dataChan chan domain.Telemetry) {
+	services, _ := device.DiscoverServices(nil)
+	for _, service := range services {
+		chars, _ := service.DiscoverCharacteristics(nil)
+		for _, char := range chars {
+			if char.UUID() == CharHeartRateMeasure {
+				char.EnableNotifications(func(buf []byte) {
+					hr := parseHR(buf)
+					select {
+					case dataChan <- domain.Telemetry{
+						Power: -1, HeartRate: hr, Timestamp: time.Now(),
+					}:
+					default:
+					}
+				})
+			}
+		}
+	}
+}
+
+// restartControl stops the control loop of the previous connection and returns
+// the context for the next one.
+func (s *RealService) restartControl() context.Context {
+	s.controlMutex.Lock()
+	defer s.controlMutex.Unlock()
+	if s.controlCancel != nil {
+		s.controlCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.controlCancel = cancel
+	return ctx
+}
+
+// resetControl drops every handle of the current trainer connection. Targets
+// and mode are kept so they can be applied again after a reconnect.
+func (s *RealService) resetControl() {
+	s.controlMutex.Lock()
+	defer s.controlMutex.Unlock()
+	if s.controlCancel != nil {
+		s.controlCancel()
+		s.controlCancel = nil
+	}
+	s.fecWriteChar = nil
+	s.trainerPointChar = nil
+	s.isReady = false
+	s.isFEC = false
+}
+
+func (s *RealService) initializeFEC(char *bluetooth.DeviceCharacteristic) {
+	ctx := s.restartControl()
+	fmt.Println("[BLE] Initializing FEC Protocol...")
+
+	// 1. User Configuration (Page 55)
+	if !sleepCtx(ctx, time.Second) {
+		return
+	}
+	char.WriteWithoutResponse(fec.EncodeUserConfig(75.0, 10.0))
+	fmt.Println("[BLE] FEC Step 1: User Config Sent.")
+
+	if !sleepCtx(ctx, time.Second) {
+		return
+	}
+	char.WriteWithoutResponse(fec.EncodeWindResistance())
+	fmt.Println("[BLE] FEC Step 2: Wind Resistance Sent.")
+
+	s.controlMutex.Lock()
+	if ctx.Err() != nil {
+		s.controlMutex.Unlock()
+		return
+	}
+	s.isReady = true
+	s.controlMutex.Unlock()
+	fmt.Println("[BLE] FEC Protocol Ready.")
+
+	go s.runControlLoop(ctx)
+}
+
+// sleepCtx waits for d and reports false if ctx was cancelled first.
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+// runControlLoop resends the FE-C target every second until ctx is cancelled.
+func (s *RealService) runControlLoop(ctx context.Context) {
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
 	for {
 		select {
-		case <-s.stopControl:
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if s.fecWriteChar == nil || !s.isReady {
-				continue
-			}
-
 			s.controlMutex.Lock()
+			char := s.fecWriteChar
 			var msg []byte
-			if s.currentMode == "ERG" {
-				msg = fec.EncodeTargetPower(s.targetPower)
-			} else {
-				msg = fec.EncodeTrackResistance(s.targetGrade)
+			if char != nil && s.isReady {
+				if s.currentMode == "ERG" {
+					msg = fec.EncodeTargetPower(s.targetPower)
+				} else {
+					msg = fec.EncodeTrackResistance(s.targetGrade)
+				}
 			}
 			s.controlMutex.Unlock()
 
 			if msg != nil {
-				s.fecWriteChar.WriteWithoutResponse(msg)
+				char.WriteWithoutResponse(msg)
 			}
 		}
 	}
+}
+
+// restoreTargets sends the last grade or power again after a reconnect. FE-C
+// trainers do not need it: their control loop resends the target every second.
+func (s *RealService) restoreTargets() {
+	s.controlMutex.Lock()
+	isFEC, mode := s.isFEC, s.currentMode
+	grade, power := s.targetGrade, s.targetPower
+	s.controlMutex.Unlock()
+
+	if isFEC {
+		return
+	}
+	if mode == "ERG" {
+		s.SetPower(power)
+	} else {
+		s.SetGrade(grade)
+	}
+}
+
+// onLinkLost runs when the OS reports that a watched device dropped. It clears
+// the dead connection and starts reconnecting in the background.
+func (s *RealService) onLinkLost(role domain.LinkDevice, macAddress string) {
+	s.linkMu.Lock()
+	if role == domain.LinkDeviceTrainer {
+		if s.trainerDevice == nil || s.trainerAddr != macAddress {
+			s.linkMu.Unlock()
+			return
+		}
+		s.trainerDevice = nil
+		s.trainerSubscribed = false
+	} else {
+		if s.hrDevice == nil || s.hrAddr != macAddress {
+			s.linkMu.Unlock()
+			return
+		}
+		s.hrDevice = nil
+		s.hrSubscribed = false
+	}
+	if _, running := s.reconnectCancel[role]; running {
+		s.linkMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.reconnectCancel[role] = cancel
+	handler := s.linkHandler
+	s.linkMu.Unlock()
+
+	if role == domain.LinkDeviceTrainer {
+		s.resetControl()
+	}
+	fmt.Printf("[BLE] %s link lost (%s). Reconnecting...\n", role, macAddress)
+	if handler != nil {
+		handler(role, domain.LinkLost)
+	}
+	go s.reconnectLoop(ctx, role, macAddress)
+}
+
+// reconnectLoop retries with exponential backoff until the link is back or
+// the user disconnects (which cancels ctx).
+func (s *RealService) reconnectLoop(ctx context.Context, role domain.LinkDevice, macAddress string) {
+	backoff := time.Second
+	for attempt := 1; ; attempt++ {
+		err := s.reconnectOnce(ctx, role, macAddress)
+		if err == nil {
+			fmt.Printf("[BLE] %s link restored after %d attempt(s).\n", role, attempt)
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		fmt.Printf("[BLE] %s reconnect attempt %d failed: %v\n", role, attempt, err)
+		if !sleepCtx(ctx, backoff) {
+			return
+		}
+		backoff = min(backoff*2, reconnectMaxBackoff)
+	}
+}
+
+func (s *RealService) reconnectOnce(ctx context.Context, role domain.LinkDevice, macAddress string) error {
+	result, err := s.findDevice(ctx, macAddress, reconnectScanTimeout)
+	if err != nil {
+		return err
+	}
+	device, err := s.adapter.Connect(result.Address, bluetooth.ConnectionParams{})
+	if err != nil {
+		return fmt.Errorf("connection error: %w", err)
+	}
+
+	s.linkMu.Lock()
+	if ctx.Err() != nil {
+		// The user disconnected while the link was coming back.
+		s.linkMu.Unlock()
+		device.Disconnect()
+		return ctx.Err()
+	}
+	if cancel, ok := s.reconnectCancel[role]; ok {
+		cancel()
+		delete(s.reconnectCancel, role)
+	}
+	dataChan := s.dataChan
+	handler := s.linkHandler
+	// Stored under the same lock as the ctx check, so a concurrent Disconnect
+	// either cancelled us above or will find and close this connection.
+	s.setDeviceLocked(role, macAddress, device, dataChan != nil)
+	s.linkMu.Unlock()
+
+	s.watchLink(role, macAddress)
+	if dataChan != nil {
+		ptr := &device
+		if role == domain.LinkDeviceTrainer {
+			s.subscribeTrainer(ptr, dataChan)
+			s.restoreTargets()
+		} else {
+			s.subscribeHR(ptr, dataChan)
+		}
+	}
+	if handler != nil {
+		handler(role, domain.LinkRestored)
+	}
+	return nil
 }
 
 func (s *RealService) UnsubscribeStats() {
@@ -425,20 +707,44 @@ func (s *RealService) SetTrainerMode(mode string) {
 	fmt.Printf("[BLE] Trainer Mode Switched to: %s\n", mode)
 }
 
-func (s *RealService) Disconnect() {
-	select {
-	case s.stopControl <- struct{}{}:
-	default:
+// detach forgets one device and stops its reconnect, returning the live
+// connection (if any) for the caller to close outside the lock.
+func (s *RealService) detach(role domain.LinkDevice) (*bluetooth.Device, string) {
+	s.linkMu.Lock()
+	defer s.linkMu.Unlock()
+	if cancel, ok := s.reconnectCancel[role]; ok {
+		cancel()
+		delete(s.reconnectCancel, role)
 	}
-	if s.trainerDevice != nil {
-		s.trainerDevice.Disconnect()
+	var device *bluetooth.Device
+	var addr string
+	if role == domain.LinkDeviceTrainer {
+		device, addr = s.trainerDevice, s.trainerAddr
+		s.trainerDevice, s.trainerAddr, s.trainerSubscribed = nil, "", false
+	} else {
+		device, addr = s.hrDevice, s.hrAddr
+		s.hrDevice, s.hrAddr, s.hrSubscribed = nil, "", false
 	}
-	if s.hrDevice != nil {
-		s.hrDevice.Disconnect()
-	}
+	return device, addr
+}
 
-	s.trainerSubscribed = false
-	s.hrSubscribed = false
+// closeLink stops watching addr before disconnecting, so the "disconnected"
+// signal of an intentional disconnect does not trigger a reconnect.
+func (s *RealService) closeLink(device *bluetooth.Device, addr string) {
+	if addr != "" {
+		s.links.unwatch(addr)
+	}
+	if device != nil {
+		device.Disconnect()
+	}
+}
+
+func (s *RealService) Disconnect() {
+	trainer, trainerAddr := s.detach(domain.LinkDeviceTrainer)
+	hr, hrAddr := s.detach(domain.LinkDeviceHR)
+	s.resetControl()
+	s.closeLink(trainer, trainerAddr)
+	s.closeLink(hr, hrAddr)
 	fmt.Println("[BLE] Devices Disconnected")
 }
 
@@ -499,12 +805,12 @@ func parseHR(buf []byte) uint8 {
 
 // DisconnectHR explicitly drops the Bluetooth connection with the HR monitor
 func (s *RealService) DisconnectHR() {
-	if s.hrDevice != nil {
-		s.hrDevice.Disconnect()
-		s.hrDevice = nil
-		s.hrSubscribed = false // Resets the flag when disconnected
-		fmt.Println("[BLE] HR Device Disconnected")
+	hr, addr := s.detach(domain.LinkDeviceHR)
+	if hr == nil && addr == "" {
+		return
 	}
+	s.closeLink(hr, addr)
+	fmt.Println("[BLE] HR Device Disconnected")
 }
 
 // ScanForTrainers connects the antenna, searches for compatible reels for 5 seconds, and returns the list.
@@ -512,6 +818,9 @@ func (s *RealService) ScanForTrainers() ([]domain.BLEDevice, error) {
 	if err := s.enableAdapter(); err != nil {
 		return nil, fmt.Errorf("Bluetooth error: %w", err)
 	}
+
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
 
 	var foundDevices []domain.BLEDevice
 	// I a map to avoid adding the same device twice (the radio picks up the same signal multiple times).
@@ -598,6 +907,9 @@ func (s *RealService) ScanForHR() ([]domain.BLEDevice, error) {
 	if err := s.enableAdapter(); err != nil {
 		return nil, fmt.Errorf("Bluetooth error: %w", err)
 	}
+
+	s.scanMu.Lock()
+	defer s.scanMu.Unlock()
 
 	var foundDevices []domain.BLEDevice
 	seen := make(map[string]bool)
