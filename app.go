@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	stdruntime "runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"argus-cyclist/internal/domain"
@@ -75,8 +76,12 @@ type App struct {
 	isTrainerConnected bool
 	isHRConnected      bool
 	isVirtualTrainer   bool
-	currentDist        float64
-	currentSpeed       float64 // m/s, integrated with inertia by physicsEngine.Step
+	// trainerReconnecting/hrReconnecting are set while the BLE service is
+	// restoring a link the device dropped; the device still counts as connected.
+	trainerReconnecting atomic.Bool
+	hrReconnecting      atomic.Bool
+	currentDist         float64
+	currentSpeed        float64 // m/s, integrated with inertia by physicsEngine.Step
 	// fairMode is the operator lock for public events: the simulator and its
 	// power override are disabled, so every result comes from a real trainer.
 	fairMode bool
@@ -399,9 +404,11 @@ func (a *App) GetDeviceConnectionState() map[string]interface{} {
 	}
 
 	return map[string]interface{}{
-		"trainer_connected": a.isTrainerConnected,
-		"hr_connected":      a.isHRConnected,
-		"trainer_kind":      trainerKind,
+		"trainer_connected":    a.isTrainerConnected,
+		"hr_connected":         a.isHRConnected,
+		"trainer_kind":         trainerKind,
+		"trainer_reconnecting": a.isTrainerConnected && a.trainerReconnecting.Load(),
+		"hr_reconnecting":      a.isHRConnected && a.hrReconnecting.Load(),
 	}
 }
 
@@ -660,6 +667,8 @@ func (a *App) ConnectTrainer(macAddress string) (string, error) {
 	if _, isReal := a.trainerService.(*ble.RealService); !isReal {
 		a.trainerService = ble.NewRealService()
 	}
+	a.trainerReconnecting.Store(false)
+	a.attachLinkHandler()
 
 	statusCallback := func(stage string, data string) {
 		runtime.EventsEmit(a.ctx, "ble_connection_status", map[string]string{"stage": stage, "msg": data})
@@ -710,6 +719,7 @@ func (a *App) DisconnectTrainer() string {
 		a.trainerService.Disconnect()
 		a.isTrainerConnected = false
 	}
+	a.trainerReconnecting.Store(false)
 	a.isVirtualTrainer = false
 	a.simPower = 0
 	return "Disconnected"
@@ -720,6 +730,9 @@ func (a *App) ConnectHeartRate(macAddress string) (string, error) {
 	if a.isHRConnected {
 		return "HR Already Connected", nil
 	}
+
+	a.hrReconnecting.Store(false)
+	a.attachLinkHandler()
 
 	statusCallback := func(stage string, data string) {
 		runtime.EventsEmit(a.ctx, "ble_connection_status", map[string]string{"stage": stage, "msg": data})
@@ -744,7 +757,35 @@ func (a *App) DisconnectHeartRate() string {
 		a.trainerService.DisconnectHR()
 		a.isHRConnected = false
 	}
+	a.hrReconnecting.Store(false)
 	return "Disconnected"
+}
+
+// attachLinkHandler subscribes to dropped/restored links of the active BLE
+// service. Services without automatic reconnection (the simulator) are skipped.
+func (a *App) attachLinkHandler() {
+	if monitor, ok := a.trainerService.(domain.LinkMonitor); ok {
+		monitor.SetLinkHandler(a.onLinkEvent)
+	}
+}
+
+// onLinkEvent is called by the BLE service from its own goroutine when a device
+// drops or comes back. The session keeps running: the game loop coasts on zero
+// power while the link is down, and telemetry resumes once it is restored.
+func (a *App) onLinkEvent(device domain.LinkDevice, state domain.LinkState) {
+	lost := state == domain.LinkLost
+	if device == domain.LinkDeviceTrainer {
+		a.trainerReconnecting.Store(lost)
+	} else {
+		a.hrReconnecting.Store(lost)
+	}
+	if a.ctx == nil {
+		return
+	}
+	runtime.EventsEmit(a.ctx, "ble_link", map[string]string{
+		"device": string(device),
+		"state":  string(state),
+	})
 }
 
 // =================
@@ -1236,6 +1277,8 @@ func (a *App) DisconnectDevice() string {
 	a.isTrainerConnected = false
 	a.isHRConnected = false
 	a.isVirtualTrainer = false
+	a.trainerReconnecting.Store(false)
+	a.hrReconnecting.Store(false)
 	a.simPower = 0
 
 	runtime.EventsEmit(a.ctx, "status_change", "IDLE")

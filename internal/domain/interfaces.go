@@ -49,6 +49,30 @@ type TrainerService interface {
 	Disconnect()
 }
 
+// LinkDevice identifies which sensor a link event refers to.
+type LinkDevice string
+
+const (
+	LinkDeviceTrainer LinkDevice = "trainer"
+	LinkDeviceHR      LinkDevice = "hr"
+)
+
+// LinkState is a transition of a sensor's radio link that the app did not request.
+type LinkState string
+
+const (
+	// LinkLost means the device dropped the connection; a reconnect is in progress.
+	LinkLost LinkState = "lost"
+	// LinkRestored means the device is connected and streaming again.
+	LinkRestored LinkState = "restored"
+)
+
+// LinkMonitor is implemented by trainer services that detect dropped links and
+// reconnect on their own. The handler may be called from any goroutine.
+type LinkMonitor interface {
+	SetLinkHandler(handler func(device LinkDevice, state LinkState))
+}
+
 // GPXService defines how to load and process routes.
 type GPXService interface {
 	LoadAndProcess(filepath string) ([]RoutePoint, error)
