@@ -29,12 +29,14 @@ import (
 	"path/filepath"
 	stdruntime "runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"argus-cyclist/internal/domain"
 	"argus-cyclist/internal/service/ai"
 	"argus-cyclist/internal/service/ble"
+	"argus-cyclist/internal/service/discord"
 	"argus-cyclist/internal/service/fit"
 	"argus-cyclist/internal/service/gpx"
 	"argus-cyclist/internal/service/intervals"
@@ -112,6 +114,13 @@ type App struct {
 	hrAt1Min             int
 	hrAt2Min             int
 
+	// presence mirrors the session on the user's Discord profile (opt-in).
+	presence     *discord.Presence
+	presenceOnce sync.Once
+	presenceStop chan struct{}
+	// presenceTelemetry is the latest session sample, read by the presence loop.
+	presenceTelemetry atomic.Pointer[domain.Telemetry]
+
 	aiService *ai.Service
 }
 
@@ -184,6 +193,8 @@ func NewApp() *App {
 
 		storageService: store,
 		telemetryChan:  make(chan domain.Telemetry),
+		presence:       newPresence(),
+		presenceStop:   make(chan struct{}),
 	}
 }
 
@@ -203,6 +214,12 @@ func (a *App) emitEvent(name string, data ...interface{}) {
 
 // Shutdown is called by Wails when the app is closing.
 func (a *App) Shutdown(ctx context.Context) {
+	// Clear the Discord activity so the profile does not keep showing a ride.
+	if a.presence != nil {
+		close(a.presenceStop)
+		a.presence.Close()
+	}
+
 	fmt.Println("Closing app: Disconnecting BLE...")
 
 	// If a session is still recording, flush the latest metadata so the
@@ -845,6 +862,7 @@ func (a *App) startSession() string {
 
 	a.isRecording = true
 	a.isPaused = false
+	a.presenceTelemetry.Store(nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancelSim = cancel
@@ -1580,6 +1598,7 @@ func (a *App) gameLoop(ctx context.Context, input <-chan domain.Telemetry) {
 			Elapsed:       a.sessionActiveTime,
 		}
 		a.fitService.AddRecord(fullTelemetry)
+		a.presenceTelemetry.Store(&fullTelemetry)
 		if a.isRecording {
 			if err := a.recoveryService.AppendSample(fullTelemetry); err != nil && !recoveryAutosaveWarned {
 				recoveryAutosaveWarned = true
