@@ -1268,290 +1268,305 @@ func (a *App) gameLoop(ctx context.Context, input <-chan domain.Telemetry) {
 
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
+	lastInput := time.Now()
 
 	for {
+		var rawData domain.Telemetry
 		select {
 		case <-ctx.Done():
 			return
-		case rawData := <-input:
-			if rawData.Power != -1 {
-				currentPower = rawData.Power
-
-				// FILTER: Ignores Cadence = 0 if it's just an empty BLE data page.
-				// It only drops to 0 if the cyclist actually stops pedaling (Power == 0).
-				if rawData.Cadence > 0 {
-					currentCadence = rawData.Cadence
-				} else if currentPower == 0 {
-					currentCadence = 0
-				}
-
-				lastPowerTime = time.Now()
-			}
-			if rawData.HeartRate > 0 {
-				currentHR = rawData.HeartRate
-				lastHRTime = time.Now()
-			}
-
-			if a.isVirtualTrainer {
-				currentPower += a.simPower
-			}
-
-			now := time.Now()
-
-			if a.isCooldown {
-				lastUpdate = now
-				elapsed := now.Sub(a.cooldownStart).Seconds()
-				timeLeft := int(120.0 - elapsed)
-
-				if elapsed >= 60.0 && a.hrAt1Min == 0 {
-					a.hrAt1Min = int(currentHR)
-				}
-
-				if elapsed >= 120.0 && a.hrAt2Min == 0 {
-					a.hrAt2Min = int(currentHR)
-					a.isCooldown = false
-
-					summary, _ := a.FinishSession()
-					runtime.EventsEmit(a.ctx, "cooldown_complete", summary)
-				} else {
-					runtime.EventsEmit(a.ctx, "cooldown_update", map[string]interface{}{
-						"time_left":  timeLeft,
-						"current_hr": int(currentHR),
-					})
-				}
+		case rawData = <-input:
+			lastInput = time.Now()
+		case <-ticker.C:
+			// No notification for a whole tick: the trainer stopped streaming
+			// (dropped link, reconnect in progress). Run the loop with an empty
+			// sample so the sensor timeout zeroes power and the rider coasts to a
+			// stop instead of the session freezing on the last values.
+			if time.Since(lastInput) < time.Second {
 				continue
 			}
+			rawData = domain.Telemetry{Power: -1}
+		}
 
-			if a.isPaused {
-				lastUpdate = now
-				a.currentSpeed = 0
-				runtime.EventsEmit(a.ctx, "telemetry_update", domain.Telemetry{
-					Power: currentPower, Cadence: currentCadence, HeartRate: currentHR,
-					Speed: 0, TotalDistance: a.currentDist, CurrentGrade: 0,
-					RiderWeight: a.physicsEngine.UserWeight,
-				})
-				continue
-			}
+		if rawData.Power != -1 {
+			currentPower = rawData.Power
 
-			dt := now.Sub(lastUpdate).Seconds()
-			lastUpdate = now
-
-			a.sessionActiveTime += dt
-
-			if a.isRecording {
-				a.sessionPowerSum += uint64(currentPower)
-				a.sessionTicks++
-				// One entry per second of active time, not per notification.
-				powers, hrs := a.sessionSampler.Add(dt, int(currentPower), int(currentHR))
-				a.sessionPowerData = append(a.sessionPowerData, powers...)
-				a.sessionHRData = append(a.sessionHRData, hrs...)
-			}
-
-			// Periodically refresh the recovery metadata. Telemetry samples
-			// are appended to disk in lockstep with the FIT records below.
-			if a.isRecording && now.Sub(lastRecoverySync) >= 5*time.Second {
-				lastRecoverySync = now
-				if err := a.recoveryService.UpdateMeta(a.buildRecoveryMeta()); err != nil && !recoveryAutosaveWarned {
-					recoveryAutosaveWarned = true
-					fmt.Println("Recovery autosave error:", err)
-				}
-			}
-
-			if now.Sub(lastPowerTime) > sensorTimeout {
-				currentPower = 0
+			// FILTER: Ignores Cadence = 0 if it's just an empty BLE data page.
+			// It only drops to 0 if the cyclist actually stops pedaling (Power == 0).
+			if rawData.Cadence > 0 {
+				currentCadence = rawData.Cadence
+			} else if currentPower == 0 {
 				currentCadence = 0
 			}
-			if now.Sub(lastHRTime) > sensorTimeout {
-				currentHR = 0
+
+			lastPowerTime = time.Now()
+		}
+		if rawData.HeartRate > 0 {
+			currentHR = rawData.HeartRate
+			lastHRTime = time.Now()
+		}
+
+		// Only on real power samples: HR-only and synthetic samples keep
+		// currentPower, so adding the override there would accumulate it.
+		if a.isVirtualTrainer && rawData.Power != -1 {
+			currentPower += a.simPower
+		}
+
+		now := time.Now()
+
+		if a.isCooldown {
+			lastUpdate = now
+			elapsed := now.Sub(a.cooldownStart).Seconds()
+			timeLeft := int(120.0 - elapsed)
+
+			if elapsed >= 60.0 && a.hrAt1Min == 0 {
+				a.hrAt1Min = int(currentHR)
 			}
 
-			// ===================================
-			// Training Control Logic (ERG vs SIM)
-			// ===================================
+			if elapsed >= 120.0 && a.hrAt2Min == 0 {
+				a.hrAt2Min = int(currentHR)
+				a.isCooldown = false
 
-			// We obtain the current point of the route to determine the slope and coordinates.
-			routePos := a.currentDist
-			if totalRouteDistance > 0 {
-				routePos = math.Mod(a.currentDist, totalRouteDistance)
-			}
-			routePoint := a.gpxService.GetPointAtDistance(routePos)
-
-			// Variables for the workout state
-			targetWatts := 0
-			remainingSegmentTime := 0
-			currentSegmentIdx := -1
-			nextTarget := 0
-			workoutName := ""
-			completionPct := 0.0
-
-			if a.isInWorkout && a.activeWorkout != nil {
-				// --- ERG MODE (WORKOUT ACTIVE) ---
-
-				// Ensure the trainer is in ERG mode.
-				if currentMode != "ERG" {
-					a.trainerService.SetTrainerMode("ERG")
-					currentMode = "ERG"
-				}
-
-				elapsed := a.sessionActiveTime - a.workoutStartTimeOffset
-				timeAccumulator := 0.0
-
-				foundSegment := false
-				for i, seg := range a.activeWorkout.Segments {
-					segDur := float64(seg.DurationSeconds)
-
-					if elapsed >= timeAccumulator && elapsed < (timeAccumulator+segDur) {
-						foundSegment = true
-						currentSegmentIdx = seg.Index
-						workoutName = a.activeWorkout.Metadata.Name
-						segmentElapsed := elapsed - timeAccumulator
-						remainingSegmentTime = int(segDur - segmentElapsed)
-
-						progress := segmentElapsed / segDur
-						targetFactor := seg.StartFactor + (seg.EndFactor-seg.StartFactor)*progress
-
-						userFTP := float64(a.GetUserProfile().FTP)
-						if userFTP == 0 {
-							userFTP = 200
-						}
-						targetWatts = int(targetFactor * userFTP * a.workoutIntensity)
-
-						if seg.FreeRide {
-							if currentMode != "SIM" {
-								a.trainerService.SetTrainerMode("SIM")
-								currentMode = "SIM"
-							}
-							if math.Abs(1.0-lastSentGrade) > 0.1 {
-								a.trainerService.SetGrade(1.0)
-								lastSentGrade = 1.0
-							}
-						} else {
-							if currentMode != "ERG" {
-								a.trainerService.SetTrainerMode("ERG")
-								currentMode = "ERG"
-							}
-							if targetWatts != lastSentPower {
-								a.trainerService.SetPower(float64(targetWatts))
-								lastSentPower = targetWatts
-							}
-						}
-
-						if i+1 < len(a.activeWorkout.Segments) {
-							nextTarget = int(a.activeWorkout.Segments[i+1].StartFactor * userFTP)
-						}
-						break
-					}
-					timeAccumulator += segDur
-				}
-
-				// Global progress calculation
-				if a.activeWorkout.TotalDuration > 0 {
-					completionPct = (elapsed / float64(a.activeWorkout.TotalDuration)) * 100
-				}
-
-				// If the time exceeds the total, exit workout mode but CONTINUE the session in SIM mode.
-				if !foundSegment && elapsed > float64(a.activeWorkout.TotalDuration) {
-					a.isInWorkout = false
-
-					runtime.EventsEmit(a.ctx, "workout_finished", "completed")
-
-					continue
-				}
-
+				summary, _ := a.FinishSession()
+				runtime.EventsEmit(a.ctx, "cooldown_complete", summary)
 			} else {
-				// --- SIM MODE (FREE ROUTES/GPX) ---
+				runtime.EventsEmit(a.ctx, "cooldown_update", map[string]interface{}{
+					"time_left":  timeLeft,
+					"current_hr": int(currentHR),
+				})
+			}
+			continue
+		}
 
-				//Ensure the trainer is in SIM mode.
-				if currentMode != "SIM" {
-					a.trainerService.SetTrainerMode("SIM")
-					currentMode = "SIM"
-				}
+		if a.isPaused {
+			lastUpdate = now
+			a.currentSpeed = 0
+			runtime.EventsEmit(a.ctx, "telemetry_update", domain.Telemetry{
+				Power: currentPower, Cadence: currentCadence, HeartRate: currentHR,
+				Speed: 0, TotalDistance: a.currentDist, CurrentGrade: 0,
+				RiderWeight: a.physicsEngine.UserWeight,
+			})
+			continue
+		}
 
-				// Use direct grade if set (KOM mode), otherwise use GPX route grade
-				activeGrade := routePoint.Grade
-				if a.currentDirectGrade != 0 {
-					activeGrade = a.currentDirectGrade
-				}
+		dt := now.Sub(lastUpdate).Seconds()
+		lastUpdate = now
 
-				// Applies the route slope (grid) to the roller
-				// Optimization: Only sends if changes exceed 0.1%
-				if math.Abs(activeGrade-lastSentGrade) > 0.1 {
-					a.trainerService.SetGrade(activeGrade)
-					lastSentGrade = activeGrade
-				}
+		a.sessionActiveTime += dt
+
+		if a.isRecording {
+			a.sessionPowerSum += uint64(currentPower)
+			a.sessionTicks++
+			// One entry per second of active time, not per notification.
+			powers, hrs := a.sessionSampler.Add(dt, int(currentPower), int(currentHR))
+			a.sessionPowerData = append(a.sessionPowerData, powers...)
+			a.sessionHRData = append(a.sessionHRData, hrs...)
+		}
+
+		// Periodically refresh the recovery metadata. Telemetry samples
+		// are appended to disk in lockstep with the FIT records below.
+		if a.isRecording && now.Sub(lastRecoverySync) >= 5*time.Second {
+			lastRecoverySync = now
+			if err := a.recoveryService.UpdateMeta(a.buildRecoveryMeta()); err != nil && !recoveryAutosaveWarned {
+				recoveryAutosaveWarned = true
+				fmt.Println("Recovery autosave error:", err)
+			}
+		}
+
+		if now.Sub(lastPowerTime) > sensorTimeout {
+			currentPower = 0
+			currentCadence = 0
+		}
+		if now.Sub(lastHRTime) > sensorTimeout {
+			currentHR = 0
+		}
+
+		// ===================================
+		// Training Control Logic (ERG vs SIM)
+		// ===================================
+
+		// We obtain the current point of the route to determine the slope and coordinates.
+		routePos := a.currentDist
+		if totalRouteDistance > 0 {
+			routePos = math.Mod(a.currentDist, totalRouteDistance)
+		}
+		routePoint := a.gpxService.GetPointAtDistance(routePos)
+
+		// Variables for the workout state
+		targetWatts := 0
+		remainingSegmentTime := 0
+		currentSegmentIdx := -1
+		nextTarget := 0
+		workoutName := ""
+		completionPct := 0.0
+
+		if a.isInWorkout && a.activeWorkout != nil {
+			// --- ERG MODE (WORKOUT ACTIVE) ---
+
+			// Ensure the trainer is in ERG mode.
+			if currentMode != "ERG" {
+				a.trainerService.SetTrainerMode("ERG")
+				currentMode = "ERG"
 			}
 
-			// ========================
-			// PHYSICS and STATE UPDATE
-			// ========================
+			elapsed := a.sessionActiveTime - a.workoutStartTimeOffset
+			timeAccumulator := 0.0
 
+			foundSegment := false
+			for i, seg := range a.activeWorkout.Segments {
+				segDur := float64(seg.DurationSeconds)
+
+				if elapsed >= timeAccumulator && elapsed < (timeAccumulator+segDur) {
+					foundSegment = true
+					currentSegmentIdx = seg.Index
+					workoutName = a.activeWorkout.Metadata.Name
+					segmentElapsed := elapsed - timeAccumulator
+					remainingSegmentTime = int(segDur - segmentElapsed)
+
+					progress := segmentElapsed / segDur
+					targetFactor := seg.StartFactor + (seg.EndFactor-seg.StartFactor)*progress
+
+					userFTP := float64(a.GetUserProfile().FTP)
+					if userFTP == 0 {
+						userFTP = 200
+					}
+					targetWatts = int(targetFactor * userFTP * a.workoutIntensity)
+
+					if seg.FreeRide {
+						if currentMode != "SIM" {
+							a.trainerService.SetTrainerMode("SIM")
+							currentMode = "SIM"
+						}
+						if math.Abs(1.0-lastSentGrade) > 0.1 {
+							a.trainerService.SetGrade(1.0)
+							lastSentGrade = 1.0
+						}
+					} else {
+						if currentMode != "ERG" {
+							a.trainerService.SetTrainerMode("ERG")
+							currentMode = "ERG"
+						}
+						if targetWatts != lastSentPower {
+							a.trainerService.SetPower(float64(targetWatts))
+							lastSentPower = targetWatts
+						}
+					}
+
+					if i+1 < len(a.activeWorkout.Segments) {
+						nextTarget = int(a.activeWorkout.Segments[i+1].StartFactor * userFTP)
+					}
+					break
+				}
+				timeAccumulator += segDur
+			}
+
+			// Global progress calculation
+			if a.activeWorkout.TotalDuration > 0 {
+				completionPct = (elapsed / float64(a.activeWorkout.TotalDuration)) * 100
+			}
+
+			// If the time exceeds the total, exit workout mode but CONTINUE the session in SIM mode.
+			if !foundSegment && elapsed > float64(a.activeWorkout.TotalDuration) {
+				a.isInWorkout = false
+
+				runtime.EventsEmit(a.ctx, "workout_finished", "completed")
+
+				continue
+			}
+
+		} else {
+			// --- SIM MODE (FREE ROUTES/GPX) ---
+
+			//Ensure the trainer is in SIM mode.
+			if currentMode != "SIM" {
+				a.trainerService.SetTrainerMode("SIM")
+				currentMode = "SIM"
+			}
+
+			// Use direct grade if set (KOM mode), otherwise use GPX route grade
 			activeGrade := routePoint.Grade
 			if a.currentDirectGrade != 0 {
 				activeGrade = a.currentDirectGrade
 			}
 
-			// Inertia: speed evolves from the previous value instead of jumping to the
-			// steady state, so standing starts, coasting and grade changes feel real.
-			prevSpeed := a.currentSpeed
-			a.currentSpeed = a.physicsEngine.Step(prevSpeed, float64(currentPower), activeGrade, dt)
-			speedMs := a.currentSpeed
-			a.currentDist += (prevSpeed + speedMs) / 2 * dt
+			// Applies the route slope (grid) to the roller
+			// Optimization: Only sends if changes exceed 0.1%
+			if math.Abs(activeGrade-lastSentGrade) > 0.1 {
+				a.trainerService.SetGrade(activeGrade)
+				lastSentGrade = activeGrade
+			}
+		}
 
-			if a.lastAltitude != -9999.0 {
-				if lastRoutePos == -1.0 || routePos >= lastRoutePos {
-					if routePoint.Elevation > a.lastAltitude {
-						a.sessionElevationGain += (routePoint.Elevation - a.lastAltitude)
-					}
+		// ========================
+		// PHYSICS and STATE UPDATE
+		// ========================
+
+		activeGrade := routePoint.Grade
+		if a.currentDirectGrade != 0 {
+			activeGrade = a.currentDirectGrade
+		}
+
+		// Inertia: speed evolves from the previous value instead of jumping to the
+		// steady state, so standing starts, coasting and grade changes feel real.
+		prevSpeed := a.currentSpeed
+		a.currentSpeed = a.physicsEngine.Step(prevSpeed, float64(currentPower), activeGrade, dt)
+		speedMs := a.currentSpeed
+		a.currentDist += (prevSpeed + speedMs) / 2 * dt
+
+		if a.lastAltitude != -9999.0 {
+			if lastRoutePos == -1.0 || routePos >= lastRoutePos {
+				if routePoint.Elevation > a.lastAltitude {
+					a.sessionElevationGain += (routePoint.Elevation - a.lastAltitude)
 				}
 			}
-			a.lastAltitude = routePoint.Elevation
-			lastRoutePos = routePos
+		}
+		a.lastAltitude = routePoint.Elevation
+		lastRoutePos = routePos
 
-			// ==============================
-			// NOTIFICATIONS FOR THE FRONTEND
-			// ==============================
+		// ==============================
+		// NOTIFICATIONS FOR THE FRONTEND
+		// ==============================
 
-			// 1. Telemetry Package (Speedometer, Map, Graph)
-			fullTelemetry := domain.Telemetry{
-				Timestamp: now, Power: currentPower, Cadence: currentCadence, HeartRate: currentHR,
-				Speed: speedMs * 3.6, TotalDistance: a.currentDist, CurrentGrade: routePoint.Grade,
-				Latitude: routePoint.Latitude, Longitude: routePoint.Longitude, Altitude: routePoint.Elevation,
-				ElevationGain: a.sessionElevationGain,
-				RiderWeight:   a.physicsEngine.UserWeight,
-				Elapsed:       a.sessionActiveTime,
+		// 1. Telemetry Package (Speedometer, Map, Graph)
+		fullTelemetry := domain.Telemetry{
+			Timestamp: now, Power: currentPower, Cadence: currentCadence, HeartRate: currentHR,
+			Speed: speedMs * 3.6, TotalDistance: a.currentDist, CurrentGrade: routePoint.Grade,
+			Latitude: routePoint.Latitude, Longitude: routePoint.Longitude, Altitude: routePoint.Elevation,
+			ElevationGain: a.sessionElevationGain,
+			RiderWeight:   a.physicsEngine.UserWeight,
+			Elapsed:       a.sessionActiveTime,
+		}
+		a.fitService.AddRecord(fullTelemetry)
+		if a.isRecording {
+			if err := a.recoveryService.AppendSample(fullTelemetry); err != nil && !recoveryAutosaveWarned {
+				recoveryAutosaveWarned = true
+				fmt.Println("Recovery autosave error:", err)
 			}
-			a.fitService.AddRecord(fullTelemetry)
-			if a.isRecording {
-				if err := a.recoveryService.AppendSample(fullTelemetry); err != nil && !recoveryAutosaveWarned {
-					recoveryAutosaveWarned = true
-					fmt.Println("Recovery autosave error:", err)
-				}
-			}
-			runtime.EventsEmit(a.ctx, "telemetry_update", fullTelemetry)
+		}
+		runtime.EventsEmit(a.ctx, "telemetry_update", fullTelemetry)
 
-			// 2. Training State Package (Only if you are training)
-			if a.isInWorkout {
-				isFreeRide := false
-				segDuration := 0
-				if currentSegmentIdx >= 0 && currentSegmentIdx < len(a.activeWorkout.Segments) {
-					isFreeRide = a.activeWorkout.Segments[currentSegmentIdx].FreeRide
-					segDuration = a.activeWorkout.Segments[currentSegmentIdx].DurationSeconds
-				}
-
-				workoutState := domain.WorkoutState{
-					IsActive:          true,
-					WorkoutName:       workoutName,
-					CurrentSegmentIdx: currentSegmentIdx,
-					SegmentTimeRemain: remainingSegmentTime,
-					SegmentDuration:   segDuration,
-					TargetPower:       targetWatts,
-					NextTargetPower:   nextTarget,
-					CompletionPercent: completionPct,
-					IntensityPct:      int(a.workoutIntensity * 100),
-					IsFreeRide:        isFreeRide,
-				}
-				runtime.EventsEmit(a.ctx, "workout_status", workoutState)
+		// 2. Training State Package (Only if you are training)
+		if a.isInWorkout {
+			isFreeRide := false
+			segDuration := 0
+			if currentSegmentIdx >= 0 && currentSegmentIdx < len(a.activeWorkout.Segments) {
+				isFreeRide = a.activeWorkout.Segments[currentSegmentIdx].FreeRide
+				segDuration = a.activeWorkout.Segments[currentSegmentIdx].DurationSeconds
 			}
+
+			workoutState := domain.WorkoutState{
+				IsActive:          true,
+				WorkoutName:       workoutName,
+				CurrentSegmentIdx: currentSegmentIdx,
+				SegmentTimeRemain: remainingSegmentTime,
+				SegmentDuration:   segDuration,
+				TargetPower:       targetWatts,
+				NextTargetPower:   nextTarget,
+				CompletionPercent: completionPct,
+				IntensityPct:      int(a.workoutIntensity * 100),
+				IsFreeRide:        isFreeRide,
+			}
+			runtime.EventsEmit(a.ctx, "workout_status", workoutState)
 		}
 	}
 }
