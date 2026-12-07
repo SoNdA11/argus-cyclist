@@ -79,6 +79,7 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorBluetoothService } from './modules/CapacitorBluetoothService.js';
 import { telemetryBus } from './modules/TelemetryEventBus.js';
 import { arAlert, arConfirm, arPrompt } from './modules/ArgusDialog.js';
+import { initDiscordPresence } from './modules/DiscordPresence.js';
 
 // =====================
 // MOBILE WAILS POLYFILL
@@ -1932,6 +1933,8 @@ function openTab(tabId, event) {
     if (tabId === 'tab-components') window.ui.loadBikeComponentsBike();
 }
 window.openTab = openTab;
+
+initDiscordPresence();
 
 if (window.runtime && !Capacitor.isNativePlatform()) {
 
