@@ -68,7 +68,7 @@
     colorlinks=true,
     linkcolor=black,
     citecolor=black,
-    urlcolor=blue,
+    urlcolor=black,
     pdftitle={Argus Cyclist: um ecossistema multiplataforma e de código aberto para o ciclismo virtual},
     pdfauthor={Paulo Sérgio Silva de Medeiros},
     pdfsubject={Trabalho de Conclusão de Curso},
@@ -110,6 +110,26 @@
   \setaftersubsecskip{\baselineskip}%
 }
 \setlength{\parindent}{1.5cm}
+
+% NBR 6027: the table of contents repeats the typography used for each
+% heading level in the text. abnTeX2 sets sections in bold and smaller
+% subsections; align every level with the heading fonts defined above.
+% Sections are uppercase in the text, so their entries are uppercased too.
+\makeatletter
+\let\argus@l@section\l@section
+\renewcommand*{\l@section}[2]{\argus@l@section{\MakeTextUppercase{#1}}{#2}}
+\makeatother
+% abnTeX2 sets the TOC fonts at \begin{document}, so override them there.
+\AtBeginDocument{%
+  \renewcommand{\cftchapterfont}{\rmfamily\bfseries}%
+  \renewcommand{\cftchapterpagefont}{\normalsize\cftchapterfont}%
+  \renewcommand{\cftsectionfont}{\normalfont}%
+  \renewcommand{\cftsectionpagefont}{\cftsectionfont}%
+  \renewcommand{\cftsubsectionfont}{\normalfont\bfseries}%
+  \renewcommand{\cftsubsectionpagefont}{\cftsubsectionfont}%
+  \renewcommand{\cftsubsubsectionfont}{\normalfont\itshape}%
+  \renewcommand{\cftsubsubsectionpagefont}{\cftsubsubsectionfont}%
+}
 
 % Espaçamento padrão ABNT (1,5) é definido pela classe abntex2.
 % Para versão de rascunho com espaçamento simples, descomente:
