@@ -106,7 +106,10 @@ O desenvolvimento foi iterativo e incremental: cada funcionalidade era
 implementada, usada com o rolo real, corrigida e registrada no Git. Entre 6 de
 janeiro e 18 de outubro de 2026, o repositório acumulou 301 \textit{commits},
 130 \textit{merges} e 171 referências a \textit{issues}. Esses números indicam
-continuidade e rastreabilidade, não qualidade. O trabalho se organizou em três
+continuidade e rastreabilidade, não qualidade. Esta data também é o corte da
+versão descrita neste trabalho (\textit{commit} \code{9208dd5}, de
+18/10/2026): recursos acrescentados ao repositório depois dela não são
+tratados aqui. O trabalho se organizou em três
 ciclos, resumidos na Figura~\ref{fig:ciclos}. O primeiro construiu o núcleo de
 simulação e produziu a versão registrada no INPI em 20/01/2026
 (Apêndice~\ref{ap:registro-inpi}). O segundo acrescentou análise, treinos
@@ -143,7 +146,7 @@ mapa, exportação FIT e histórico local) foram mantidas e ampliadas.
     }
         \toprule
         \textbf{Aspecto} & \textbf{Versão registrada (01/2026)} &
-        \textbf{Versão atual (2026)} \\
+        \textbf{Versão descrita (10/2026)} \\
         \midrule
         Plataforma & Desktop (Wails) & Desktop + modo Android (Capacitor) \\
         Motor de mapa & Mapbox 3D & MapLibre GL JS (Terrain-RGB) \\
@@ -154,7 +157,7 @@ mapa, exportação FIT e histórico local) foram mantidas e ampliadas.
         Integrações & Não havia & Strava (OAuth 2.0) e Intervals.icu \\
         IA & Não havia & Assistente local via Ollama (planos ZWO) \\
         Gamificação & Não havia & XP, níveis, troféus, conquistas, metas \\
-        Modos de treino & Não havia & Estúdio, Sprint, KOM, Contrarrelógio \\
+        Modos de treino & Não havia & Estúdio, Sprint, KOM, Contrarrelógio\textsuperscript{a} \\
         Manutenção & Não havia & Rastreamento de desgaste de componentes \\
         Editor de rotas & Criação por cliques no mapa & Mantido, com roteamento
         OSRM, altitudes via Open-Elevation e exportação GPX \\
@@ -162,6 +165,8 @@ mapa, exportação FIT e histórico local) foram mantidas e ampliadas.
         \bottomrule
     \end{tabular}
     \vspace{0.2cm}
+    \par\small\textsuperscript{a}~Modos disponíveis na versão de outubro de 2026
+    descrita neste trabalho.
     \par\small Fonte: autoria própria.
 \end{table}
 
@@ -186,7 +191,7 @@ casos foram selecionados.
 \label{sec:analise-dados}
 
 A avaliação principal é um \textbf{estudo piloto exploratório de caso único},
-com o próprio autor como participante, em sessões de 30 a 60 minutos com rolo e
+com o próprio autor como participante, em sessões de 30 a cerca de 60 minutos com rolo e
 cinta cardíaca reais, no \textit{desktop} e em telefone Android. O piloto
 registrou: a conclusão do fluxo (importação, conexão, sessão, encerramento e,
 no \textit{desktop}, exportação); a estabilidade (desconexões, perda de amostras
@@ -212,6 +217,9 @@ medidas laboratoriais.
 
 O estudo usa apenas dados do próprio autor, sem participantes externos,
 material biológico ou intervenção clínica. Os dados ficam no dispositivo e as
-integrações dependem de autorização explícita. O sistema segue os princípios da
-Lei Geral de Proteção de Dados (LGPD) de minimização, finalidade e controle do
-titular, o que o mantém compatível com o uso por terceiros em estudos futuros.
+integrações dependem de autorização explícita. O sistema foi projetado
+considerando os princípios de minimização, finalidade e controle do titular da
+Lei Geral de Proteção de Dados (LGPD). Para o uso por terceiros em estudos
+futuros, porém, ainda seria preciso proteger os \textit{tokens} armazenados e
+os perfis locais, que hoje não têm criptografia nem senha
+(Seção~\ref{sec:persistencia}).

@@ -12,9 +12,11 @@ execução do \argus{} em modo de desenvolvimento.
 \label{ap:instalacao-pre-requisitos}
 
 \begin{itemize}
-    \item Go (v1.20 ou superior): \url{https://go.dev/};
+    \item Go (v1.24 ou superior, conforme o arquivo \code{go.mod}): \url{https://go.dev/};
     \item Node.js e npm;
     \item Wails CLI: \code{go install github.com/wailsapp/wails/v2/cmd/wails@latest};
+    \item no Linux, as bibliotecas de desenvolvimento do GTK 3 e do
+        WebKitGTK 4.1;
     \item Android Studio (apenas para a compilação móvel via Capacitor).
 \end{itemize}
 
@@ -27,7 +29,7 @@ execução do \argus{} em modo de desenvolvimento.
         projeto;
     \item Instalar as dependências do \textit{backend} Go:
         \begin{verbatim}
-        go mod tidy
+        go mod download
         \end{verbatim}
     \item Instalar as dependências do \textit{frontend}:
         \begin{verbatim}
@@ -47,6 +49,14 @@ desenvolvimento (com \textit{hot reload}) por meio do comando:
 wails dev
 \end{verbatim}
 
+\noindent Em distribuições Linux que oferecem apenas o WebKitGTK 4.1, como o
+Arch Linux, é preciso informar a \textit{tag} de compilação correspondente,
+como faz o \textit{script} \code{run-dev.sh} do repositório:
+
+\begin{verbatim}
+wails dev -tags webkit2_41
+\end{verbatim}
+
 \section{Geração do aplicativo de desktop}
 \label{ap:instalacao-build}
 
@@ -57,7 +67,8 @@ projeto:
 wails build
 \end{verbatim}
 
-O artefato é criado no diretório \code{build/bin}. A compilação para macOS
+\noindent No Linux com WebKitGTK 4.1, acrescente \code{-tags webkit2\_41} ao
+comando. O artefato é criado no diretório \code{build/bin}. A compilação para macOS
 depende de macOS com Xcode e não foi validada neste trabalho.
 
 \section{Compilação para Android}
