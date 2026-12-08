@@ -40,7 +40,7 @@ calcular a cadência; e o \textit{Fitness Machine Service} (FTMS,
 
 \begin{figure}[htb]
     \centering
-    \caption{Comunicação BLE entre o \argus{} e o rolo}
+    \caption{Comunicação BLE entre o Argus Cyclist e o rolo}
     \label{fig:comunicacao-ble}
     \resizebox{\textwidth}{!}{\input{figuras/diagrama-comunicacao-ble}}
     \vspace{0.1cm}
@@ -97,26 +97,26 @@ usadas estão na Tabela~\ref{tab:fec-paginas}.
 
 \begin{table}[htb]
     \centering
-    \caption{Páginas FE-C usadas pelo Argus}
+    \caption{Páginas FE-C usadas pelo Argus Cyclist}
     \label{tab:fec-paginas}
     \small
     \begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.4cm}
         >{\raggedright\arraybackslash}p{3.2cm}
         >{\raggedright\arraybackslash}p{8.6cm}@{}}
         \toprule
-        \textbf{Página} & \textbf{Função} & \textbf{Uso e escala no Argus} \\
+        \textbf{Página} & \textbf{Função} & \textbf{Uso e escala no Argus Cyclist} \\
         \midrule
+        25 & Dados específicos do rolo & Leitura de potência (12 bits) e
+        cadência nas notificações \\
         49 & Potência alvo & Modo ERG; resolução de \SI{0.25}{\watt} \\
+        50 & Resistência do vento & Inicialização com resistência de 0,51 e
+        fator de \textit{drafting} 1,0 \\
         51 & Resistência de pista & Modo simulação; inclinação com resolução
         de \SI{0.01}{\percent} e deslocamento de \SI{200}{\percent};
         coeficiente de rolamento com resolução de 0,00005 \\
         55 & Configuração do usuário & Peso do ciclista e da bicicleta;
         enviado na inicialização com valores fixos de \SI{75}{\kilogram} e
         \SI{10}{\kilogram} \\
-        50 & Resistência do vento & Inicialização com resistência de 0,51 e
-        fator de drafting 1,0 \\
-        25 & Dados específicos do rolo & Leitura de potência (12 bits) e
-        cadência nas notificações \\
         \bottomrule
     \end{tabular}
     \vspace{0.2cm}
@@ -199,7 +199,7 @@ junto no arquivo.
         >{\raggedright\arraybackslash}p{5.2cm}
         >{\raggedright\arraybackslash}p{4.0cm}@{}}
         \toprule
-        \textbf{Grandeza} & \textbf{Unidade no Argus} & \textbf{Escala FIT} \\
+        \textbf{Grandeza} & \textbf{Unidade no Argus Cyclist} & \textbf{Escala FIT} \\
         \midrule
         Latitude e longitude & graus decimais & semicírculos \\
         Velocidade & \si{\kilo\meter\per\hour} & \si{\milli\meter\per\second} \\
@@ -336,7 +336,9 @@ limiar (FTP) é uma convenção de treino: a maior potência sustentável por ce
 de uma hora \cite{coggan2010}. O \argus{} a estima por três testes, com fatores
 de conversão usuais: 75\% da melhor potência de um minuto no teste de rampa,
 95\% da melhor de 20 minutos e 80\% da melhor de cinco minutos. As zonas de
-potência seguem a escala de \citeonline{coggan2010} com seis faixas
+potência são adaptadas dos níveis de \citeonline{coggan2010}: são seis faixas,
+com a zona neuromuscular agrupada na Z6 e limites arredondados um ponto
+percentual abaixo
 (Tabela~\ref{tab:zonas-potencia}); como a série é de \SI{1}{\hertz}, cada amostra
 conta um segundo na zona correspondente.
 
@@ -446,7 +448,7 @@ individualização, e adota 60~bpm quando não há FC de repouso válida.
 
 O TRIMP é um dos métodos de carga interna mais usados \cite{borresen2009}, mas
 ao usar a FC média ele não distingue um treino intervalado de um contínuo com a
-mesma média \cite{borresen2009}. Seu uso mais defensável é comparar sessões do
+mesma média. Seu uso mais defensável é comparar sessões do
 mesmo atleta, ao lado de uma medida de carga externa como o TSS, como recomendam
 \citeonline{impellizzeri2019}.
 
@@ -472,7 +474,7 @@ TSB = CTL - ATL.
 A implementação agrupa as atividades por dia, percorre o calendário do primeiro
 registro até a data atual e calcula as médias. O TSB exibido é a diferença entre
 CTL e ATL antes da atualização do dia, o que corresponde, na prática, ao estado
-do dia anterior. A interpretação ``fitness'', ``fatigue'' e ``form'' é uma
+do dia anterior. A interpretação como \textit{fitness}, \textit{fatigue} e \textit{form} é uma
 metáfora útil, não uma medida direta de adaptação. O PMC depende da qualidade
 do TSS, da consistência dos dados e da premissa de que a carga pode ser somada
 entre sessões de tipos diferentes. É uma ferramenta de visualização de
@@ -491,8 +493,9 @@ eficiência $EF = P/HR$ das duas metades da sessão \cite{coggan2010,friel2018}:
 \text{Desacoplamento} = \frac{EF_1 - EF_2}{EF_1} \times 100\%.
 \end{equation}
 
-\noindent O \argus{} descarta os primeiros 10 minutos, ignora amostras com
-potência ou FC nulas e exige pelo menos uma hora de dados. Valores abaixo de 5\%
+\noindent O \argus{} só calcula a métrica em sessões de pelo menos uma hora
+(\num{3600} amostras, contando o aquecimento); depois descarta os primeiros
+10 minutos e ignora amostras com potência ou FC nulas. Valores abaixo de 5\%
 são lidos, na literatura de treino, como boa base aeróbia \cite{friel2018}; esse
 limiar é uma convenção, e não um critério fisiológico. A métrica não identifica a
 causa: calor, desidratação, fadiga e erro de medição produzem o mesmo efeito
@@ -506,7 +509,7 @@ A recuperação da frequência cardíaca (HRR) é a queda da FC após o esforço
 geralmente medida em 1 e 2 minutos. Ela reflete a reativação parassimpática e
 foi associada a risco cardiovascular \cite{cole1999} e a mudanças no estado de
 treino de atletas \cite{lamberts2009,daanen2012}. O \argus{} registra a última FC
-antes do resfriamento e a FC em 60 e 120 segundos:
+antes da volta à calma e a FC em 60 e 120 segundos:
 
 \begin{equation}\label{eq:hrr}
 HRR_1 = HR_{\text{final}} - HR_{60s},
@@ -517,7 +520,7 @@ HRR_2 = HR_{\text{final}} - HR_{120s}.
 \noindent Os protocolos da literatura partem do pico de FC ao fim de um esforço
 padronizado e controlam a postura e a intensidade da recuperação
 \cite{lamberts2009,buchheit2014}. Como o \argus{} usa a última FC, e não o pico, e
-o resfriamento não é padronizado, o HRR calculado serve para acompanhar a
+a volta à calma não é padronizada, o HRR calculado serve para acompanhar a
 tendência do próprio atleta, e não como teste de aptidão.
 
 \subsection{Medido, estimado e calculado}
@@ -528,7 +531,7 @@ pelo sistema e serve de referência para a leitura dos resultados.
 
 \begin{table}[htb]
     \centering
-    \caption{Natureza das grandezas apresentadas pelo Argus}
+    \caption{Natureza das grandezas apresentadas pelo Argus Cyclist}
     \label{tab:medido-estimado}
     \footnotesize
     \renewcommand{\arraystretch}{1.12}
@@ -572,7 +575,7 @@ pelo sistema e serve de referência para a leitura dos resultados.
 \section{Engenharia de software}
 \label{sec:engenharia}
 
-\subsection{Clean Architecture}
+\subsection{\texorpdfstring{\textit{Clean Architecture}}{Clean Architecture}}
 \label{sec:clean-architecture}
 
 A \textit{Clean Architecture} organiza o sistema em camadas e exige que as

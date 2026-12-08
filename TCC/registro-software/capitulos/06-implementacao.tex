@@ -109,7 +109,7 @@ preenchidos.
 \end{figure}
 
 Durante a pausa, o laço emite telemetria com velocidade zero, sem acumular tempo.
-No resfriamento, não registra amostras: acompanha a FC por 120~s para o cálculo
+Na volta à calma, não registra amostras: acompanha a FC por 120~s para o cálculo
 do HRR e então encerra a sessão. Se a potência ou a FC deixam de chegar por cinco
 segundos, o valor é zerado, para que um sinal congelado não pareça esforço
 contínuo; o custo é zerar uma leitura válida em caso de perda temporária. O canal
@@ -217,7 +217,28 @@ herdado da versão registrada, traça o caminho entre pontos marcados no mapa pe
 serviço OSRM e obtém as altitudes da API Open-Elevation, gerando um GPX; por
 isso, exige conexão.
 
-\begin{table}[t]
+\section{Assistente local}
+\label{sec:implementacao-ia}
+
+O assistente envia ao Ollama o perfil do atleta, até dez atividades recentes,
+médias de TSS, IF e NP e as últimas seis mensagens da conversa, pedindo resposta
+em JSON. Quando o pedido é um treino, o modelo devolve segmentos com tipo,
+duração e potência relativa à FTP, que o código normaliza e converte em ZWO. Se
+o JSON não puder ser lido, só o texto é exibido. A validação é sintática: o
+sistema não verifica se a duração total corresponde ao pedido nem se as
+intensidades são adequadas ao atleta.
+
+\section{Modo Android}
+\label{sec:implementacao-android}
+
+No Android, o \code{CapacitorBluetoothService} implementa FE-C sobre BLE e assina
+o Cycling Power e o Heart Rate Service, sem FTMS. A física é uma função
+JavaScript independente, que resolve a velocidade por Newton--Raphson em até dez
+iterações. O aplicativo importa GPX e ZWO, exibe HUD, mapa e perfil e, ao
+encerrar, mostra um resumo e avisa que o salvamento FIT está disponível no
+\textit{desktop} (Tabela~\ref{tab:mobile-recursos}).
+
+\begin{table}[htb]
     \centering
     \caption{Recursos do modo Android nesta versão}
     \label{tab:mobile-recursos}
@@ -243,25 +264,4 @@ isso, exige conexão.
     \vspace{0.2cm}
     \par\small Fonte: autoria própria.
 \end{table}
-
-\section{Assistente local}
-\label{sec:implementacao-ia}
-
-O assistente envia ao Ollama o perfil do atleta, até dez atividades recentes,
-médias de TSS, IF e NP e as últimas seis mensagens da conversa, pedindo resposta
-em JSON. Quando o pedido é um treino, o modelo devolve segmentos com tipo,
-duração e potência relativa à FTP, que o código normaliza e converte em ZWO. Se
-o JSON não puder ser lido, só o texto é exibido. A validação é sintática: o
-sistema não verifica se a duração total corresponde ao pedido nem se as
-intensidades são adequadas ao atleta.
-
-\section{Modo Android}
-\label{sec:implementacao-android}
-
-No Android, o \code{CapacitorBluetoothService} implementa FE-C sobre BLE e assina
-o Cycling Power e o Heart Rate Service, sem FTMS. A física é uma função
-JavaScript independente, que resolve a velocidade por Newton--Raphson em até dez
-iterações. O aplicativo importa GPX e ZWO, exibe HUD, mapa e perfil e, ao
-encerrar, mostra um resumo e avisa que o salvamento FIT está disponível no
-\textit{desktop} (Tabela~\ref{tab:mobile-recursos}).
 

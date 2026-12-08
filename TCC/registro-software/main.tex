@@ -33,7 +33,11 @@
 % =========================== PRÉ-TEXTUAIS ============================
 \input{pretextual/capa}
 \input{pretextual/folha_rosto}
-\input{pretextual/folha_aprovacao}
+% Approval sheet with signatures: omitted when the build defines
+% \semaprovacao (see the Makefile).
+\ifdefined\semaprovacao\else
+  \input{pretextual/folha_aprovacao}
+\fi
 \input{pretextual/registro_inpi}
 \input{pretextual/resumo}
 \input{pretextual/abstract}

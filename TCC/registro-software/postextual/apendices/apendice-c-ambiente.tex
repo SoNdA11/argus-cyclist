@@ -50,11 +50,11 @@ em CPU mais lenta.
 \section{Integração com o Strava e o Intervals.icu}
 \label{ap:ambiente-strava}
 
-As integrações com o Strava e o Intervals.icu exigem o cadastro de uma
-aplicação no respectivo portal de desenvolvedores e o armazenamento das
-credenciais de OAuth 2.0. O fluxo de autorização é realizado por um servidor
-HTTP local, e o \textit{refresh token} é gerenciado automaticamente pelo
-sistema.
+As duas integrações usam mecanismos de autenticação diferentes. O Strava usa
+OAuth 2.0: exige o cadastro de uma aplicação no portal de desenvolvedores, o
+fluxo de autorização é realizado por um servidor HTTP local e o
+\textit{refresh token} é renovado automaticamente pelo sistema. O
+Intervals.icu dispensa esse cadastro e usa uma chave de API pessoal.
 
 Para o Strava, é necessário criar uma aplicação em
 \url{https://developers.strava.com/} e obter \code{client\_id} e

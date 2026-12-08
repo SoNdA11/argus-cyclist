@@ -47,7 +47,7 @@ interface e acessa o BLE pelo \textit{plugin}
         >{\raggedright\arraybackslash}p{4.4cm}
         >{\raggedright\arraybackslash}p{3.6cm}@{}}
         \toprule
-        \textbf{Camada} & \textbf{Tecnologia} & \textbf{Por que} &
+        \textbf{Camada} & \textbf{Tecnologia} & \textbf{Motivo} &
         \textbf{Custo} \\
         \midrule
         Núcleo & Go 1.24 & Concorrência estruturada, binário estático,
@@ -116,7 +116,7 @@ treino, desafios e resumo, que não se conhecem entre si.
 
 \begin{figure}[htb]
     \centering
-    \caption{Componentes e fluxos do \argus{} no \textit{desktop}}
+    \caption{Componentes e fluxos do Argus Cyclist no \textit{desktop}}
     \label{fig:componentes}
     \resizebox{\textwidth}{!}{\input{figuras/diagrama-componentes}}
     \vspace{0.1cm}
@@ -237,9 +237,10 @@ estado de cada plataforma aparece na Tabela~\ref{tab:plataformas}.
 
 \begin{figure}[htb]
     \centering
-    \includegraphics[width=0.85\textwidth]{figuras/screenshot-10-mobile}
     \caption{Aplicativo Android: HUD de simulação em modo \textit{landscape}}
     \label{fig:screenshot-mobile}
+    \includegraphics[width=0.85\textwidth]{figuras/screenshot-10-mobile}
+    \par\vspace{0.2cm}
     \small Fonte: autoria própria.
 \end{figure}
 
@@ -275,7 +276,7 @@ curto. Não foi feito comparativo de memória ou de tamanho do binário.
         Segundo plano & Processo nativo & Limitado pelo navegador \\
         Distribuição & Executável por plataforma & URL, sem instalação \\
         Atualização & Nova versão do aplicativo & Imediata no servidor \\
-        Offline & Sim, exceto tiles e integrações & Depende de cache e de
+        \textit{Offline} & Sim, exceto \textit{tiles} e integrações & Depende de cache e de
         service worker \\
         \bottomrule
     \end{tabular}

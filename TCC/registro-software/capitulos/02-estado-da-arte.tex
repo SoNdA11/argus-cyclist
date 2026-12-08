@@ -94,7 +94,7 @@ fechado. A Tabela~\ref{tab:comerciais} resume as plataformas comerciais.
         Treinos e métricas; análise limitada no app &
         Não é um ambiente de análise de GPX \\
         Rouvy & €~19,99/mês; €~179,99/ano; teste de 7 dias &
-        Vídeos/3D de rotas reais; download offline parcial &
+        Vídeos/3D de rotas reais; \textit{download offline} parcial &
         Treinos e métricas básicas &
         Conteúdo real, mas catálogo e assinatura \\
         MyWhoosh & Gratuito &
@@ -102,7 +102,7 @@ fechado. A Tabela~\ref{tab:comerciais} resume as plataformas comerciais.
         Treinos e corridas &
         Gratuito não elimina dependência de conta/rede \\
         Biketerra & US\$~7,99/mês; US\$~79,99/ano; camada gratuita &
-        Rotas reais 3D; upload GPX/FIT/TCX; editor &
+        Rotas reais 3D; \textit{upload} GPX/FIT/TCX; editor &
         Treinos, bots e eventos &
         Concorrente direto em rota e acesso \\
         Ride Cave & Gratuito; \textit{Cave Crew} US\$~6,99/mês ou US\$~199 único &
@@ -142,8 +142,9 @@ análise: leva um subconjunto dela para dentro da experiência de percurso.
 O \textbf{Incyclist} é o projeto aberto mais próximo do \argus{}. Pedala vídeos
 de estradas reais, importa qualquer GPX, usa \textit{Street View} ou mapa,
 executa treinos ZWO, sincroniza com o Intervals.icu e roda em Windows, macOS,
-Linux, Android e iOS \cite{incyclist_site}. O \argus{} compartilha essas
-capacidades; a diferença está no eixo de análise fisiológica e no histórico
+Linux, Android e iOS \cite{incyclist_site}. O \argus{} compartilha parte
+dessas capacidades (importação de GPX, mapa, treinos ZWO e sincronização com o
+Intervals.icu); a diferença está no eixo de análise fisiológica e no histórico
 local multiperfil, e não na importação de GPX.
 \label{sec:incyclist}
 
@@ -166,7 +167,7 @@ Incyclist simula o percurso, mas não tem a análise fisiológica como eixo.
 
 \begin{table}[H]
     \centering
-    \caption{Critérios do recorte do \argus{} nas plataformas mais próximas}
+    \caption{Critérios do recorte do Argus Cyclist nas plataformas mais próximas}
     \label{tab:abertos}
     \small
     \renewcommand{\arraystretch}{1.3}
@@ -199,7 +200,7 @@ fisiológicas ou GPX usado só para análise, e não para simulação. Os preço
 Tabela~\ref{tab:comerciais} são valores de referência e servem para situar o
 modelo de acesso, não para calcular custo total.
 
-\section{Posicionamento do Argus}
+\section{Posicionamento do Argus Cyclist}
 \label{sec:lacunas-posicionamento}
 \label{sec:nao-pretende}
 \label{sec:lacuna-fluxo}
@@ -212,8 +213,7 @@ TrainingPeaks Virtual já oferecem. O posicionamento se apoia em quatro pontos:
 
 \begin{enumerate}
     \item \textbf{o percurso é do usuário}: o ciclista traz o GPX e o software
-        o transforma em perfil, resistência no rolo e base de comparação entre
-        tentativas;
+        o transforma em perfil de elevação e resistência no rolo;
     \item \textbf{a análise é transparente}: NP, IF, TSS, TRIMP, PMC, HRR e
         desacoplamento têm fórmulas e parâmetros documentados no
         Capítulo~\ref{cap:fundamentacao}, inclusive suas limitações;
