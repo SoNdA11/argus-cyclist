@@ -40,7 +40,7 @@ calcular a cadência; e o \textit{Fitness Machine Service} (FTMS,
 
 \begin{figure}[htb]
     \centering
-    \caption{Comunicação BLE entre o \argus{} e o rolo}
+    \caption{Comunicação BLE entre o Argus Cyclist e o rolo}
     \label{fig:comunicacao-ble}
     \resizebox{\textwidth}{!}{\input{figuras/diagrama-comunicacao-ble}}
     \vspace{0.1cm}
@@ -97,26 +97,26 @@ usadas estão na Tabela~\ref{tab:fec-paginas}.
 
 \begin{table}[htb]
     \centering
-    \caption{Páginas FE-C usadas pelo Argus}
+    \caption{Páginas FE-C usadas pelo Argus Cyclist}
     \label{tab:fec-paginas}
     \small
     \begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.4cm}
         >{\raggedright\arraybackslash}p{3.2cm}
         >{\raggedright\arraybackslash}p{8.6cm}@{}}
         \toprule
-        \textbf{Página} & \textbf{Função} & \textbf{Uso e escala no Argus} \\
+        \textbf{Página} & \textbf{Função} & \textbf{Uso e escala no Argus Cyclist} \\
         \midrule
+        25 & Dados específicos do rolo & Leitura de potência (12 bits) e
+        cadência nas notificações \\
         49 & Potência alvo & Modo ERG; resolução de \SI{0.25}{\watt} \\
+        50 & Resistência do vento & Inicialização com resistência de 0,51 e
+        fator de \textit{drafting} 1,0 \\
         51 & Resistência de pista & Modo simulação; inclinação com resolução
         de \SI{0.01}{\percent} e deslocamento de \SI{200}{\percent};
         coeficiente de rolamento com resolução de 0,00005 \\
         55 & Configuração do usuário & Peso do ciclista e da bicicleta;
         enviado na inicialização com valores fixos de \SI{75}{\kilogram} e
         \SI{10}{\kilogram} \\
-        50 & Resistência do vento & Inicialização com resistência de 0,51 e
-        fator de drafting 1,0 \\
-        25 & Dados específicos do rolo & Leitura de potência (12 bits) e
-        cadência nas notificações \\
         \bottomrule
     \end{tabular}
     \vspace{0.2cm}
@@ -199,7 +199,7 @@ junto no arquivo.
         >{\raggedright\arraybackslash}p{5.2cm}
         >{\raggedright\arraybackslash}p{4.0cm}@{}}
         \toprule
-        \textbf{Grandeza} & \textbf{Unidade no Argus} & \textbf{Escala FIT} \\
+        \textbf{Grandeza} & \textbf{Unidade no Argus Cyclist} & \textbf{Escala FIT} \\
         \midrule
         Latitude e longitude & graus decimais & semicírculos \\
         Velocidade & \si{\kilo\meter\per\hour} & \si{\milli\meter\per\second} \\
@@ -448,7 +448,7 @@ individualização, e adota 60~bpm quando não há FC de repouso válida.
 
 O TRIMP é um dos métodos de carga interna mais usados \cite{borresen2009}, mas
 ao usar a FC média ele não distingue um treino intervalado de um contínuo com a
-mesma média \cite{borresen2009}. Seu uso mais defensável é comparar sessões do
+mesma média. Seu uso mais defensável é comparar sessões do
 mesmo atleta, ao lado de uma medida de carga externa como o TSS, como recomendam
 \citeonline{impellizzeri2019}.
 
@@ -474,7 +474,7 @@ TSB = CTL - ATL.
 A implementação agrupa as atividades por dia, percorre o calendário do primeiro
 registro até a data atual e calcula as médias. O TSB exibido é a diferença entre
 CTL e ATL antes da atualização do dia, o que corresponde, na prática, ao estado
-do dia anterior. A interpretação ``fitness'', ``fatigue'' e ``form'' é uma
+do dia anterior. A interpretação como \textit{fitness}, \textit{fatigue} e \textit{form} é uma
 metáfora útil, não uma medida direta de adaptação. O PMC depende da qualidade
 do TSS, da consistência dos dados e da premissa de que a carga pode ser somada
 entre sessões de tipos diferentes. É uma ferramenta de visualização de
@@ -531,7 +531,7 @@ pelo sistema e serve de referência para a leitura dos resultados.
 
 \begin{table}[htb]
     \centering
-    \caption{Natureza das grandezas apresentadas pelo Argus}
+    \caption{Natureza das grandezas apresentadas pelo Argus Cyclist}
     \label{tab:medido-estimado}
     \footnotesize
     \renewcommand{\arraystretch}{1.12}
@@ -575,7 +575,7 @@ pelo sistema e serve de referência para a leitura dos resultados.
 \section{Engenharia de software}
 \label{sec:engenharia}
 
-\subsection{Clean Architecture}
+\subsection{\texorpdfstring{\textit{Clean Architecture}}{Clean Architecture}}
 \label{sec:clean-architecture}
 
 A \textit{Clean Architecture} organiza o sistema em camadas e exige que as
