@@ -685,6 +685,7 @@ func (a *App) ConnectTrainer(macAddress string) (string, error) {
 		a.trainerService = ble.NewRealService()
 	}
 	a.trainerReconnecting.Store(false)
+	a.clearTrainerGear()
 	a.attachLinkHandler()
 
 	statusCallback := func(stage string, data string) {
@@ -714,6 +715,7 @@ func (a *App) ConnectVirtualTrainer() (string, error) {
 
 	// Injects the Mock (Virtual Trainer) dependency.
 	a.trainerService = ble.NewMockService()
+	a.clearTrainerGear()
 
 	statusCallback := func(stage string, data string) {
 		runtime.EventsEmit(a.ctx, "ble_connection_status", map[string]string{"stage": stage, "msg": data})
@@ -739,6 +741,7 @@ func (a *App) DisconnectTrainer() string {
 	a.trainerReconnecting.Store(false)
 	a.isVirtualTrainer = false
 	a.simPower = 0
+	a.clearTrainerGear()
 	return "Disconnected"
 }
 
@@ -784,6 +787,20 @@ func (a *App) attachLinkHandler() {
 	if monitor, ok := a.trainerService.(domain.LinkMonitor); ok {
 		monitor.SetLinkHandler(a.onLinkEvent)
 	}
+	if reporter, ok := a.trainerService.(domain.GearReporter); ok {
+		reporter.SetGearHandler(a.onGearEvent)
+	}
+}
+
+// onGearEvent is called by the BLE service when a trainer with its own shifter
+// reports its gear (on connect and on every shift).
+func (a *App) onGearEvent(gear domain.TrainerGear) {
+	a.emitEvent("trainer_gear", gear)
+}
+
+// clearTrainerGear hides the gear readout when the trainer goes away.
+func (a *App) clearTrainerGear() {
+	a.emitEvent("trainer_gear", nil)
 }
 
 // onLinkEvent is called by the BLE service from its own goroutine when a device
