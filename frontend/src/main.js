@@ -1969,6 +1969,50 @@ if (window.runtime && !Capacitor.isNativePlatform()) {
         }
     });
 
+    // Shifter gear of trainers that shift on their own (ThinkRider X2 Max + VS200).
+    // The backend sends it on connect and on every shift, and null when the
+    // trainer goes away. The gear cards stay hidden for every other trainer.
+    let lastGear = null;
+    window.runtime.EventsOn("trainer_gear", (ev) => {
+        // Gears below 1 are valid (0, -1, ...): the shifter keeps going lighter.
+        const gear = Number.isInteger(ev?.gear) ? ev.gear : null;
+        const show = gear !== null;
+        const interval = show && ev.shift_interval ? `Shift interval ${ev.shift_interval}%` : '';
+        const shifted = show && lastGear !== null && gear !== lastGear;
+        lastGear = gear;
+
+        // Ride HUD and dashboard: an extra column in their metric rows.
+        for (const [cardId, valueId, rowId] of [
+            ['gearCard', 'gear', 'rideStrip'],
+            ['dashGearCard', 'dash-gear', 'dashMetricsRow'],
+        ]) {
+            const card = document.getElementById(cardId);
+            const value = document.getElementById(valueId);
+            if (!card || !value) continue;
+            value.textContent = show ? String(gear) : '--';
+            card.title = interval;
+            card.classList.toggle('hidden', !show);
+            document.getElementById(rowId)?.classList.toggle('has-gear', show);
+        }
+
+        // Studio: a big tile next to power (the grid gains a column).
+        document.getElementById('studio-hud')?.classList.toggle('has-gear', show);
+        const panel = document.getElementById('studioGearPanel');
+        const value = document.getElementById('studio-gear');
+        const sub = document.getElementById('studio-gear-interval');
+        if (panel && value) {
+            panel.classList.toggle('hidden', !show);
+            value.textContent = show ? String(gear) : '--';
+            value.classList.toggle('is-light', show && gear < 1);
+            if (sub) sub.textContent = interval;
+            if (shifted) {
+                value.classList.remove('is-shifting');
+                void value.offsetWidth; // restart the animation on quick shifts
+                value.classList.add('is-shifting');
+            }
+        }
+    });
+
     window.runtime.EventsOn("status_change", (status) => {
         if (status === "RECORDING") {
             ui.setRecordingState('RECORDING');

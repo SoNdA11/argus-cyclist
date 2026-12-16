@@ -57,6 +57,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     flex-shrink: 0;
 }
 
+.dash-metrics-row.has-gear {
+    grid-template-columns: 1.5fr repeat(6, 1fr);
+}
+
 .dash-card {
     background: rgba(30, 41, 59, 0.6);
     border: 1px solid rgba(255, 255, 255, 0.05);

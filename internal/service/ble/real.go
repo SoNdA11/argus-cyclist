@@ -19,6 +19,7 @@ package ble
 import (
 	"argus-cyclist/internal/domain"
 	"argus-cyclist/internal/service/ble/fec"
+	"argus-cyclist/internal/service/ble/thinkrider"
 	"context"
 	"errors"
 	"fmt"
@@ -45,6 +46,10 @@ var (
 	// FEC Specific
 	CharFECRead  = bluetooth.New16BitUUID(0xFEC2)
 	CharFECWrite = bluetooth.New16BitUUID(0xFEC3)
+
+	// ThinkRider vendor gear channel (service 0xFD00)
+	CharThinkRiderGearNotify = bluetooth.New16BitUUID(thinkrider.NotifyUUID16)
+	CharThinkRiderGearWrite  = bluetooth.New16BitUUID(thinkrider.WriteUUID16)
 )
 
 var (
@@ -78,6 +83,7 @@ type RealService struct {
 	dataChan        chan domain.Telemetry
 	reconnectCancel map[domain.LinkDevice]context.CancelFunc
 	linkHandler     func(domain.LinkDevice, domain.LinkState)
+	gearHandler     func(domain.TrainerGear)
 
 	lastCrankRevs  uint16
 	lastCrankTime  uint16
@@ -154,6 +160,28 @@ func (s *RealService) SetLinkHandler(handler func(domain.LinkDevice, domain.Link
 	s.linkMu.Lock()
 	s.linkHandler = handler
 	s.linkMu.Unlock()
+}
+
+// SetGearHandler registers the callback for the shifter gear of trainers that
+// report it (ThinkRider). It is called on connect and on every shift.
+func (s *RealService) SetGearHandler(handler func(domain.TrainerGear)) {
+	s.linkMu.Lock()
+	s.gearHandler = handler
+	s.linkMu.Unlock()
+}
+
+// emitGear forwards a gear frame from the trainer to the registered handler.
+func (s *RealService) emitGear(buf []byte) {
+	gear, ok := thinkrider.ParseGear(buf)
+	if !ok {
+		return
+	}
+	s.linkMu.Lock()
+	handler := s.gearHandler
+	s.linkMu.Unlock()
+	if handler != nil {
+		handler(domain.TrainerGear{Current: gear.Current, ShiftInterval: gear.ShiftInterval})
+	}
 }
 
 // findDevice scans until the device with macAddress advertises, the timeout
@@ -337,6 +365,9 @@ func (s *RealService) SubscribeStats(dataChan chan domain.Telemetry) error {
 // subscribeTrainer discovers the trainer services of one connection and
 // enables its telemetry notifications and control points.
 func (s *RealService) subscribeTrainer(device *bluetooth.Device, dataChan chan domain.Telemetry) {
+	var gearNotify bool
+	var gearWrite *bluetooth.DeviceCharacteristic
+
 	services, _ := device.DiscoverServices(nil)
 	for _, service := range services {
 		chars, _ := service.DiscoverCharacteristics(nil)
@@ -394,6 +425,28 @@ func (s *RealService) subscribeTrainer(device *bluetooth.Device, dataChan chan d
 				s.controlMutex.Unlock()
 				c.WriteWithoutResponse([]byte{0x00})
 			}
+
+			// ThinkRider shifter gear: replies and per-shift pushes
+			if uuid == CharThinkRiderGearNotify {
+				if err := char.EnableNotifications(s.emitGear); err == nil {
+					gearNotify = true
+				} else {
+					fmt.Printf("[BLE] ThinkRider gear notify failed: %v\n", err)
+				}
+			}
+			if uuid == CharThinkRiderGearWrite {
+				c := char
+				gearWrite = &c
+			}
+		}
+	}
+
+	// The trainer only pushes the gear when it changes, so ask for the current
+	// one once the notifications are on. The query does not touch resistance.
+	if gearNotify && gearWrite != nil {
+		fmt.Println("[BLE] ThinkRider gear channel found. Querying current gear...")
+		if _, err := gearWrite.WriteWithoutResponse(thinkrider.GearQuery()); err != nil {
+			fmt.Printf("[BLE] ThinkRider gear query failed: %v\n", err)
 		}
 	}
 }

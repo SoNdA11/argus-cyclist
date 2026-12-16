@@ -20,43 +20,53 @@
         </div>
     </div>
 
+    <!-- Tiles: power (hero), workout target + block clock, shifter gear.
+         Below them the workout plan spans the full width. Free ride keeps only
+         the power and gear tiles. -->
     <div class="ar-studio-grid">
-        <section class="ar-panel ar-studio-block" aria-label="Current block">
-            <div class="ar-panel-head"><span>CURRENT BLOCK</span></div>
-            <div class="ar-studio-block-body">
-                <span class="ar-studio-block-name" id="studio-timer-label">FREE RIDE</span>
-                <div class="hud-hub-target" id="studio-target-box">
-                    <span class="ar-label ar-studio-target-lbl">Target</span>
-                    <span class="ar-studio-target" id="studio-target">--</span>
-                </div>
-                <p class="ar-body ar-studio-free">Targets and blocks show up here when a workout is loaded.</p>
-                <div class="hud-graph-box ar-studio-graph" id="hud-graph-container">
-                    <canvas id="studio-workout-canvas"></canvas>
-                </div>
-            </div>
-        </section>
-
         <section class="ar-panel ar-studio-power" aria-label="Power">
             <span class="ar-label" id="hud-primary-label">POWER</span>
             <div class="ar-studio-power-val"><span id="studio-power">0</span><span class="ar-studio-power-unit" id="hud-primary-unit">W</span></div>
             <span class="ar-studio-zone" aria-live="polite"></span>
-            <div class="ar-studio-divider ar-studio-next"></div>
-            <span class="ar-label ar-studio-next">Next block in</span>
-            <span class="ar-studio-clock ar-studio-next" id="studio-timer">00:00</span>
+            <p class="ar-body ar-studio-free ar-studio-tip">Free ride: just pedal, Studio records it. Load a workout to ride structured blocks.</p>
         </section>
 
-        <section class="ar-panel ar-studio-side" aria-label="Intensity and progress">
-            <div class="ar-panel-head"><span>INTENSITY</span></div>
-            <div class="hud-intensity ar-studio-intensity" id="studio-intensity-row">
-                <button class="ar-icon-btn" id="btnStudioIntensityDown" type="button" aria-label="Lower intensity">−</button>
-                <span class="ar-studio-int-val" id="studio-intensity">100%</span>
-                <button class="ar-icon-btn" id="btnStudioIntensityUp" type="button" aria-label="Raise intensity">+</button>
+        <section class="ar-panel ar-studio-target-tile" aria-label="Target and next block">
+            <div class="hud-hub-target" id="studio-target-box">
+                <span class="ar-label ar-studio-target-lbl">Target</span>
+                <span class="ar-studio-target" id="studio-target">--</span>
             </div>
-            <div class="ar-panel-head ar-studio-head-split"><span>WORKOUT</span></div>
-            <div class="ar-studio-progress">
-                <div class="ar-studio-progress-row"><span id="arStudioProgressText">No workout loaded</span><span id="arStudioProgressPct"></span></div>
-                <div class="ar-bar"><i id="arStudioProgressBar" style="width: 0%"></i></div>
-                <span class="ar-body ar-studio-tip">Load a workout to ride structured blocks, or just pedal: Studio records like a free ride.</span>
+            <div class="ar-studio-divider"></div>
+            <span class="ar-label">Next block in</span>
+            <span class="ar-studio-clock" id="studio-timer">00:00</span>
+        </section>
+
+        <!-- Shifter gear, only for trainers that report it (ThinkRider X2 Max + VS200). -->
+        <section class="ar-panel ar-studio-gear hidden" id="studioGearPanel" aria-label="Gear">
+            <span class="ar-label">Gear</span>
+            <span class="ar-studio-gear-val" id="studio-gear" aria-live="polite">--</span>
+            <span class="ar-label ar-studio-gear-sub" id="studio-gear-interval"></span>
+        </section>
+
+        <section class="ar-panel ar-studio-plan" aria-label="Workout">
+            <div class="ar-studio-plan-head">
+                <div class="ar-studio-plan-block">
+                    <span class="ar-label">Current block</span>
+                    <span class="ar-studio-block-name" id="studio-timer-label">FREE RIDE</span>
+                </div>
+                <div class="ar-studio-progress">
+                    <div class="ar-studio-progress-row"><span id="arStudioProgressText">No workout loaded</span><span id="arStudioProgressPct"></span></div>
+                    <div class="ar-bar"><i id="arStudioProgressBar" style="width: 0%"></i></div>
+                </div>
+                <div class="hud-intensity ar-studio-intensity" id="studio-intensity-row">
+                    <span class="ar-label">Intensity</span>
+                    <button class="ar-icon-btn" id="btnStudioIntensityDown" type="button" aria-label="Lower intensity">−</button>
+                    <span class="ar-studio-int-val" id="studio-intensity">100%</span>
+                    <button class="ar-icon-btn" id="btnStudioIntensityUp" type="button" aria-label="Raise intensity">+</button>
+                </div>
+            </div>
+            <div class="hud-graph-box ar-studio-graph" id="hud-graph-container">
+                <canvas id="studio-workout-canvas"></canvas>
             </div>
         </section>
     </div>

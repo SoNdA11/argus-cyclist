@@ -73,6 +73,20 @@ type LinkMonitor interface {
 	SetLinkHandler(handler func(device LinkDevice, state LinkState))
 }
 
+// TrainerGear is the shifter gear reported by trainers that shift on their own
+// (e.g. ThinkRider X2 Max + VS200).
+type TrainerGear struct {
+	Current       int `json:"gear"`           // signed: may be 0 or negative below gear 1
+	ShiftInterval int `json:"shift_interval"` // resistance step between gears (%)
+}
+
+// GearReporter is implemented by trainer services that can read the gear of a
+// trainer with its own shifter. The handler is called on connect and on every
+// shift, from any goroutine. Trainers without a shifter never call it.
+type GearReporter interface {
+	SetGearHandler(handler func(TrainerGear))
+}
+
 // GPXService defines how to load and process routes.
 type GPXService interface {
 	LoadAndProcess(filepath string) ([]RoutePoint, error)
