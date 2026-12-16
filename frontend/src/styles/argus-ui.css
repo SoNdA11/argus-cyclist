@@ -1067,40 +1067,49 @@ body.ar-shell .hud-sidebar.right-panel.ar-workout {
 .ar-studio .hud-bar-right { display: flex; gap: 10px; }
 .ar-studio .hud-bar-right .hidden { display: none; }
 
-/* Three panels */
+/* Tiles + workout plan. Workout: power | target | gear on top, the plan
+   across the full width below. Free ride: power | gear only. */
 .ar-studio-grid {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "power target gear" "plan plan plan";
     gap: 20px;
 }
+.ar-studio:not(.has-gear) .ar-studio-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: "power target" "plan plan"; }
+.ar-studio:not(.has-workout) .ar-studio-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "power gear"; }
+.ar-studio:not(.has-workout):not(.has-gear) .ar-studio-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "power"; }
+.ar-studio:not(.has-workout) .ar-studio-target-tile,
+.ar-studio:not(.has-workout) .ar-studio-plan { display: none !important; }
+
 .ar-studio-grid > .ar-panel { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.ar-studio-power { grid-area: power; }
+.ar-studio-target-tile { grid-area: target; }
+.ar-studio-gear { grid-area: gear; }
+.ar-studio-plan { grid-area: plan; }
 
-.ar-studio-block-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; }
-.ar-studio-block-name { font-family: var(--ar-display); font-weight: 700; font-size: 32px; letter-spacing: 1px; line-height: 1; text-transform: uppercase; }
-.ar-studio .hud-hub-target { flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 0; background: none; border: 0; }
-.ar-studio-target-lbl { color: var(--ar-info) !important; }
-.ar-studio-target { font-family: var(--ar-display); font-weight: 800; font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ar-info) !important; white-space: nowrap; }
-.ar-studio .hud-graph-box.ar-studio-graph { flex: 1; min-height: 64px; max-height: 280px; position: relative; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
-.ar-studio-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-.ar-studio-power {
+/* Big-number tiles share one look: centered label, value, caption. */
+.ar-studio-power, .ar-studio-target-tile, .ar-studio-gear {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 22px;
-    box-shadow: inset 0 -6px 0 var(--ar-zone);
+    padding: 20px;
+    text-align: center;
 }
+
+/* Power */
+.ar-studio-power { box-shadow: inset 0 -6px 0 var(--ar-zone); }
 .ar-studio-power-val { display: flex; align-items: baseline; gap: 10px; line-height: 0.9; }
 .ar-studio #studio-power {
     font-family: var(--ar-display);
     font-weight: 800;
-    font-size: clamp(96px, 18vh, 200px);
+    font-size: clamp(96px, 20vh, 220px);
     font-variant-numeric: tabular-nums;
     color: var(--ar-text) !important;
 }
-.ar-studio-power-unit { font-family: var(--ar-display); font-weight: 600; font-size: clamp(32px, 5vh, 52px); color: var(--ar-muted); }
+.ar-studio-power-unit { font-family: var(--ar-display); font-weight: 600; font-size: clamp(32px, 5vh, 56px); color: var(--ar-muted); }
 .ar-studio-zone {
     padding: 4px 12px;
     border-radius: 3px;
@@ -1117,28 +1126,72 @@ body.ar-shell .hud-sidebar.right-panel.ar-workout {
 .studio-hud.zone-4 .ar-studio-zone::after { content: "ZONE 4 · THRESHOLD"; }
 .studio-hud.zone-5 .ar-studio-zone::after { content: "ZONE 5 · VO2 MAX"; }
 .studio-hud.zone-6 .ar-studio-zone::after { content: "ZONE 6 · ANAEROBIC"; }
-.ar-studio-divider { width: 100%; height: 1px; background: var(--ar-line); margin: 10px 0 4px; }
-.ar-studio-clock { font-family: var(--ar-display); font-weight: 800; font-size: clamp(56px, 10vh, 104px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ar-text) !important; }
+.ar-studio-free { margin: 12px 0 0; font-size: 13px; color: var(--ar-muted); }
+.ar-studio-tip.hidden { display: none; }
 
+/* Free ride: power owns the screen, so it reads from across the room. */
+.ar-studio:not(.has-workout) #studio-power { font-size: clamp(140px, 36vh, 380px); }
+.ar-studio:not(.has-workout) .ar-studio-power-unit { font-size: clamp(40px, 8vh, 88px); }
+.ar-studio:not(.has-workout) .ar-studio-zone { padding: 6px 18px; font-size: 22px; }
+
+/* Target + next block */
+.ar-studio .hud-hub-target { flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; background: none; border: 0; }
+.ar-studio-target-lbl { color: var(--ar-info) !important; }
+.ar-studio-target { font-family: var(--ar-display); font-weight: 800; font-size: clamp(48px, 9vh, 96px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ar-info) !important; white-space: nowrap; }
+.ar-studio-divider { width: 70%; height: 1px; background: var(--ar-line); margin: 10px 0; }
+.ar-studio-clock { font-family: var(--ar-display); font-weight: 800; font-size: clamp(48px, 9vh, 96px); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ar-text) !important; }
+
+/* Gear */
+.ar-studio-gear { box-shadow: inset 0 -6px 0 var(--ar-accent); }
+.ar-studio-gear-val {
+    font-family: var(--ar-display);
+    font-weight: 800;
+    font-size: clamp(96px, 20vh, 220px);
+    line-height: 0.9;
+    font-variant-numeric: tabular-nums;
+    color: var(--ar-accent);
+}
+.ar-studio:not(.has-workout) .ar-studio-gear-val { font-size: clamp(140px, 36vh, 380px); }
+.ar-studio-gear-val.is-light { color: var(--ar-info); }
+.ar-studio-gear-sub:empty { display: none; }
+.ar-studio-gear-val.is-shifting { animation: ar-gear-shift 0.35s ease-out; }
+@keyframes ar-gear-shift {
+    from { transform: scale(1.12); }
+    to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ar-studio-gear-val.is-shifting { animation: none; }
+}
+
+/* Workout plan: block name, progress and intensity in one row, chart below. */
+.ar-studio-plan-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    align-items: center;
+    gap: 24px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--ar-line);
+}
+.ar-studio-plan-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ar-studio-block-name { font-family: var(--ar-display); font-weight: 700; font-size: 30px; letter-spacing: 1px; line-height: 1; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-studio-progress { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ar-studio-progress-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--ar-muted); }
 .ar-studio .hud-intensity.ar-studio-intensity {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     margin: 0;
-    padding: 18px;
+    padding: 0;
     background: none;
     border: 0;
     position: static;
     transform: none;
 }
-.ar-studio-intensity .ar-icon-btn { width: 56px; height: 56px; font-size: 26px; font-weight: 600; }
-.ar-studio-int-val { font-family: var(--ar-display); font-weight: 800; font-size: 60px; line-height: 1; color: var(--ar-accent); }
-.ar-studio-head-split { border-top: 1px solid var(--ar-line); }
-.ar-studio-progress { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; }
-.ar-studio-progress-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ar-muted); }
-.ar-studio-tip { font-size: 13px; margin: 0; }
-.ar-studio-tip.hidden { display: none; }
+.ar-studio-intensity .ar-label { margin-right: 4px; }
+.ar-studio-intensity .ar-icon-btn { width: 40px; height: 40px; font-size: 22px; font-weight: 600; }
+.ar-studio-int-val { min-width: 3.2ch; text-align: center; font-family: var(--ar-display); font-weight: 800; font-size: 36px; line-height: 1; color: var(--ar-accent); }
+.ar-studio .hud-graph-box.ar-studio-graph { flex: 1; width: auto; height: auto; min-height: 64px; position: relative; margin: 14px 20px 18px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.ar-studio-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Bottom metrics strip */
 .ar-studio-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 14px 0; flex-shrink: 0; }
@@ -1153,28 +1206,17 @@ body.ar-shell .hud-sidebar.right-panel.ar-workout {
 @media (max-width: 1100px) {
     .studio-hud.ar-studio { padding: 16px; gap: 14px; }
     .ar-studio-grid { gap: 14px; }
-    .ar-studio-block-name { font-size: 26px; }
-    .ar-studio-target { font-size: 44px; }
-    .ar-studio-int-val { font-size: 48px; }
-    .ar-studio-intensity .ar-icon-btn { width: 48px; height: 48px; }
+    .ar-studio-plan-head { grid-template-columns: minmax(0, 1fr) auto; }
+    .ar-studio-progress { grid-column: 1 / -1; grid-row: 2; }
+    .ar-studio-block-name { font-size: 24px; }
 }
 @media (min-width: 1600px) and (min-height: 900px) {
     .studio-hud.ar-studio > * { zoom: 1.25; }
 }
 @media (max-height: 680px) {
-    .ar-studio-block-name { font-size: 24px; }
-    .ar-studio-target { font-size: 40px; }
-    .ar-studio-int-val { font-size: 44px; }
-    .ar-studio-intensity .ar-icon-btn { width: 44px; height: 44px; }
+    .ar-studio-block-name { font-size: 22px; }
     .ar-studio-tip { display: none; }
 }
-
-/* Studio without a workout: no target, block chart or block clock. */
-.ar-studio-free { margin: 0; font-size: 13px; }
-.ar-studio.has-workout .ar-studio-free { display: none; }
-.ar-studio:not(.has-workout) #studio-target-box,
-.ar-studio:not(.has-workout) .ar-studio-graph,
-.ar-studio:not(.has-workout) .ar-studio-next { display: none !important; }
 
 /* ======================================================================
    Athlete area (settingsModal.html): full-screen page with tab pills
