@@ -1969,6 +1969,30 @@ if (window.runtime && !Capacitor.isNativePlatform()) {
         }
     });
 
+    // Shifter gear of trainers that shift on their own (ThinkRider X2 Max + VS200).
+    // The backend sends it on connect and on every shift, and null when the
+    // trainer goes away. The gear cards stay hidden for every other trainer.
+    window.runtime.EventsOn("trainer_gear", (ev) => {
+        // Gears below 1 are valid (0, -1, ...): the shifter keeps going lighter.
+        const gear = Number.isInteger(ev?.gear) ? ev.gear : null;
+        const show = gear !== null;
+        const interval = show && ev.shift_interval ? `Shift interval ${ev.shift_interval}%` : '';
+
+        // Ride HUD and dashboard: an extra column in their metric rows.
+        for (const [cardId, valueId, rowId] of [
+            ['gearCard', 'gear', 'rideStrip'],
+            ['dashGearCard', 'dash-gear', 'dashMetricsRow'],
+        ]) {
+            const card = document.getElementById(cardId);
+            const value = document.getElementById(valueId);
+            if (!card || !value) continue;
+            value.textContent = show ? String(gear) : '--';
+            card.title = interval;
+            card.classList.toggle('hidden', !show);
+            document.getElementById(rowId)?.classList.toggle('has-gear', show);
+        }
+    });
+
     window.runtime.EventsOn("status_change", (status) => {
         if (status === "RECORDING") {
             ui.setRecordingState('RECORDING');

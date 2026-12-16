@@ -792,6 +792,8 @@ body.ar-shell .hud-sidebar.ar-ride-hud {
 }
 .ar-ride-hud .ar-ride-strip .data-value { font-size: clamp(28px, 2.9vw, 40px); }
 .ar-ride-strip .data-card + .data-card { border-left: 1px solid var(--ar-line); }
+/* One more column while the trainer reports its shifter gear. */
+.ar-ride-strip.has-gear { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
 /* ---------- Elevation profile (old footer) as a panel over the scene ---------- */
 
@@ -914,6 +916,7 @@ body.ar-shell .main-viewport:has(#workout-panel:not(.hidden)) .ar-dash { right: 
     padding: 14px 0;
     container-type: inline-size;
 }
+.ar-dash .dash-metrics-row.has-gear { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .ar-dash .dash-card {
     min-width: 0;
     padding: 4px 8px;

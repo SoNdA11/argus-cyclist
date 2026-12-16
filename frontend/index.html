@@ -136,7 +136,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <span class="ar-tag" id="arRiderName">RIDER</span>
                     <span class="ar-tag-dark ar-ride-rider-meta" id="arRiderMeta"></span>
                 </div>
-                <div class="ar-glass ar-ride-strip">
+                <div class="ar-glass ar-ride-strip" id="rideStrip">
                     <div class="data-card"><span class="data-label">Power</span>
                         <div class="data-value val-watts" id="watts">0<span class="data-unit">W</span></div>
                     </div>
@@ -145,6 +145,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     </div>
                     <div class="data-card"><span class="data-label">Cadence</span>
                         <div class="data-value" id="rpm">0<span class="data-unit">rpm</span></div>
+                    </div>
+                    <!-- Shown only for trainers that report their shifter gear (ThinkRider). -->
+                    <div class="data-card hidden" id="gearCard"><span class="data-label">Gear</span>
+                        <div class="data-value" id="gear">--</div>
                     </div>
                     <div class="data-card"><span class="data-label">Speed</span>
                         <div class="data-value" id="speed">0.0<span class="data-unit">km/h</span></div>
@@ -180,7 +184,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         <!-- Live dashboard: metrics row and the telemetry chart (UIManager fills the ids). -->
         <div id="dashboard-view" class="dashboard-container ar-dash hidden">
             <div class="dash-layout">
-                <div class="dash-metrics-row ar-panel">
+                <div class="dash-metrics-row ar-panel" id="dashMetricsRow">
                     <div class="dash-card power-card">
                         <span class="dash-label">Power</span>
                         <div class="dash-value" id="dash-power">0<span class="dash-unit">W</span></div>
@@ -193,6 +197,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                     <div class="dash-card">
                         <span class="dash-label">Cadence</span>
                         <div class="dash-value" id="dash-rpm">0<span class="dash-unit">rpm</span></div>
+                    </div>
+                    <div class="dash-card hidden" id="dashGearCard">
+                        <span class="dash-label">Gear</span>
+                        <div class="dash-value" id="dash-gear">--</div>
                     </div>
                     <div class="dash-card">
                         <span class="dash-label">Speed</span>
